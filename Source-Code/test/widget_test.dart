@@ -92,6 +92,31 @@ void main() {
     expect(find.text('3.5 km'), findsOneWidget);
   });
 
+  testWidgets('shows all history entries newest first', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'walk_entries': jsonEncode([
+        _walkJson('walk-1', today.subtract(const Duration(days: 3)), 1),
+        _walkJson('walk-2', today.subtract(const Duration(days: 2)), 2),
+        _walkJson('walk-3', today.subtract(const Duration(days: 1)), 3),
+        _walkJson('walk-4', today, 4),
+      ]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 walks recorded on this device'), findsOneWidget);
+    final newest = tester.getTopLeft(find.text('4 km')).dy;
+    final nextNewest = tester.getTopLeft(find.text('3 km')).dy;
+    final nextOldest = tester.getTopLeft(find.text('2 km')).dy;
+    final oldest = tester.getTopLeft(find.text('1 km')).dy;
+    expect(newest, lessThan(nextNewest));
+    expect(nextNewest, lessThan(nextOldest));
+    expect(nextOldest, lessThan(oldest));
+  });
+
   testWidgets('requires positive distance and duration', (tester) async {
     await _launchApp(tester);
     await tester.tap(find.text('Log a walk'));
@@ -218,3 +243,12 @@ Future<void> _launchApp(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 1500));
   await tester.pumpAndSettle();
 }
+
+Map<String, Object?> _walkJson(String id, DateTime date, int distanceKm) => {
+  'id': id,
+  'date': date.toIso8601String().substring(0, 10),
+  'distanceKm': distanceKm,
+  'durationMinutes': null,
+  'location': '',
+  'note': '',
+};
