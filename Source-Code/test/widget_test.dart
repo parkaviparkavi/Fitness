@@ -64,6 +64,8 @@ void main() {
     expect(find.text('Your week in motion'), findsOneWidget);
     expect(find.text('WEEKLY DISTANCE'), findsOneWidget);
     expect(find.text('of 25 km'), findsOneWidget);
+    expect(find.text('0% complete'), findsOneWidget);
+    expect(find.text('25 km remaining'), findsOneWidget);
     expect(
       tester
           .widget<Text>(find.byKey(const ValueKey('week-distance-total')))
@@ -128,6 +130,8 @@ void main() {
 
     expect(find.text('Walk saved on this phone.'), findsOneWidget);
     expect(find.text('of 25 km'), findsOneWidget);
+    expect(find.text('14% complete'), findsOneWidget);
+    expect(find.text('21.5 km remaining'), findsOneWidget);
 
     final preferences = await SharedPreferences.getInstance();
     final savedEntries =
@@ -180,6 +184,32 @@ void main() {
     expect(nextOldest, lessThan(oldest));
   });
 
+  testWidgets('caps the progress bar and reports over-target percentage', (
+    tester,
+  ) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 5.0,
+      'walk_entries': jsonEncode([
+        _walkJson('over-target', today, 6, durationMinutes: 45),
+      ]),
+    });
+
+    await _launchApp(tester);
+
+    expect(find.text('120% complete'), findsOneWidget);
+    expect(find.text('0 km remaining'), findsOneWidget);
+    expect(find.text('Weekly target reached. Nicely done!'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byKey(const ValueKey('weekly-goal-progress')),
+          )
+          .value,
+      1,
+    );
+  });
+
   testWidgets('groups Sunday through Monday into separate weeks', (
     tester,
   ) async {
@@ -216,6 +246,8 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('week-walk-count'))).data,
       '2',
     );
+    expect(find.text('28% complete'), findsOneWidget);
+    expect(find.text('18 km remaining'), findsOneWidget);
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 

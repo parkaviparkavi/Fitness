@@ -113,9 +113,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await widget.store.saveEntries(updatedEntries);
       if (!mounted) return;
       setState(() => _entries = updatedEntries);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Walk saved on this phone.')),
       );
     } catch (error) {
@@ -127,9 +125,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _editWalk(WalkEntry entry) async {
     final updatedEntry = await Navigator.push<WalkEntry>(
       context,
-      MaterialPageRoute(
-        builder: (context) => AddWalkScreen(walk: entry),
-      ),
+      MaterialPageRoute(builder: (context) => AddWalkScreen(walk: entry)),
     );
     if (updatedEntry == null || !mounted) return;
 
@@ -365,6 +361,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildGoalCard(ColorScheme colors) {
     final progress = (_thisWeekDistance / _weeklyTargetKm).clamp(0.0, 1.0);
+    final percentage = (_thisWeekDistance / _weeklyTargetKm * 100).round();
     final distanceToGoal = _weeklyTargetKm - _thisWeekDistance;
     final remaining = distanceToGoal > 0 ? distanceToGoal : 0.0;
     return Card(
@@ -421,22 +418,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: LinearProgressIndicator(
+                key: const ValueKey('weekly-goal-progress'),
                 value: progress,
                 minHeight: 10,
                 backgroundColor: colors.onPrimary.withValues(alpha: 0.2),
                 color: colors.tertiaryContainer,
+                semanticsLabel: 'Weekly distance goal',
+                semanticsValue: '${(progress * 100).round()}',
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              progress >= 1
-                  ? 'Weekly target reached. Nicely done!'
-                  : '${_formatDistance(remaining)} km to reach your goal',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.onPrimary,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$percentage% complete',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_formatDistance(remaining)} km remaining',
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
+            if (progress >= 1) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Weekly target reached. Nicely done!',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.onPrimary.withValues(alpha: 0.88)),
+              ),
+            ],
           ],
         ),
       ),
@@ -573,32 +596,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _weekStat(
-    ColorScheme colors,
-    String label,
-    String value,
-    String key,
-  ) {
+  Widget _weekStat(ColorScheme colors, String label, String value, String key) {
     return Expanded(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.onSurfaceVariant,
-              letterSpacing: 0.6,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.onSurfaceVariant, letterSpacing: 0.6),
           ),
           const SizedBox(height: 4),
           Text(
             value,
             key: ValueKey(key),
             maxLines: 1,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: colors.primary,
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: colors.primary, fontWeight: FontWeight.w800),
           ),
         ],
       ),
@@ -835,9 +849,8 @@ class _InitialTargetDialogState extends State<_InitialTargetDialog> {
                 const SizedBox(height: 12),
                 Text(
                   _saveError!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.error,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.error),
                 ),
               ],
             ],
