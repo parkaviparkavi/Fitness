@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:walking_distance_log/app.dart';
+import 'package:walking_distance_log/theme/app_theme.dart';
 
 void main() {
   setUp(() {
@@ -17,6 +18,13 @@ void main() {
     expect(find.text('Your week in motion'), findsOneWidget);
     expect(find.text('WEEKLY DISTANCE'), findsOneWidget);
     expect(find.text('of 25 km'), findsOneWidget);
+
+    final theme = Theme.of(tester.element(find.text('Your week in motion')));
+    expect(theme.brightness, Brightness.light);
+    expect(theme.colorScheme.primary, AppTheme.seed);
+    expect(theme.scaffoldBackgroundColor, AppTheme.background);
+    expect(theme.textTheme.bodyMedium?.fontSize, 17);
+    expect(theme.textTheme.headlineSmall?.fontSize, 26);
   });
 
   testWidgets('records a walk locally and updates weekly distance', (

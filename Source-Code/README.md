@@ -6,7 +6,8 @@ and the target locally on the device using shared preferences.
 
 The overview shows this week's distance, goal progress, a daily activity chart,
 and recent walks. Entries can be added for a past date, include an optional note,
-and can be removed from the complete walk history.
+and can be removed from the complete walk history. The interface uses a bright
+green-and-white palette, larger text, and generous touch targets for readability.
 
 ```powershell
 flutter pub get
