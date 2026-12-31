@@ -11,13 +11,26 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows weekly progress and the default target', (tester) async {
+  testWidgets('shows the app name and walking icon on startup', (tester) async {
     await tester.pumpWidget(const WalkingDistanceLogApp());
+
+    expect(find.text('Walking Distance Log'), findsOneWidget);
+    expect(find.byIcon(Icons.directions_walk_rounded), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
+    expect(find.text('Your week in motion'), findsOneWidget);
+  });
+
+  testWidgets('shows weekly progress and the default target', (tester) async {
+    await _launchApp(tester);
 
     expect(find.text('Your week in motion'), findsOneWidget);
     expect(find.text('WEEKLY DISTANCE'), findsOneWidget);
     expect(find.text('of 25 km'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Setting'), findsOneWidget);
 
     final theme = Theme.of(tester.element(find.text('Your week in motion')));
     expect(theme.brightness, Brightness.light);
@@ -30,8 +43,7 @@ void main() {
   testWidgets('records a walk locally and updates weekly distance', (
     tester,
   ) async {
-    await tester.pumpWidget(const WalkingDistanceLogApp());
-    await tester.pumpAndSettle();
+    await _launchApp(tester);
 
     await tester.tap(find.text('Log a walk'));
     await tester.pumpAndSettle();
@@ -47,29 +59,40 @@ void main() {
     expect(savedEntries, hasLength(1));
     expect(savedEntries.single['distanceKm'], 3.5);
 
-    await tester.tap(find.text('All walks'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('3.5 km'), findsOneWidget);
 
     await tester.pumpWidget(const WalkingDistanceLogApp());
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('All walks'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('3.5 km'), findsOneWidget);
   });
 
   testWidgets('saves an updated weekly distance target', (tester) async {
-    await tester.pumpWidget(const WalkingDistanceLogApp());
-    await tester.pumpAndSettle();
+    await _launchApp(tester);
 
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private by design'), findsOneWidget);
     await tester.tap(find.byTooltip('Change weekly target'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('weekly-target')), '30');
     await tester.tap(find.text('Save target'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
     expect(find.text('of 30 km'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getDouble('weekly_target_km'), 30);
   });
+}
+
+Future<void> _launchApp(WidgetTester tester) async {
+  await tester.pumpWidget(const WalkingDistanceLogApp());
+  await tester.pump(const Duration(milliseconds: 1500));
+  await tester.pumpAndSettle();
 }

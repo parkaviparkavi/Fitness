@@ -46,23 +46,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   List<WalkEntry> _sortEntries(Iterable<WalkEntry> entries) {
-    return entries.toList()
-      ..sort((first, second) {
-        final byDate = second.day.compareTo(first.day);
-        return byDate != 0 ? byDate : second.id.compareTo(first.id);
-      });
+    return entries.toList()..sort((first, second) {
+      final byDate = second.day.compareTo(first.day);
+      return byDate != 0 ? byDate : second.id.compareTo(first.id);
+    });
   }
 
   List<WalkEntry> get _thisWeekEntries {
     final start = _weekStart(DateTime.now());
     final end = start.add(const Duration(days: 7));
-    return _entries.where((entry) => !entry.day.isBefore(start) && entry.day.isBefore(end)).toList();
+    return _entries
+        .where((entry) => !entry.day.isBefore(start) && entry.day.isBefore(end))
+        .toList();
   }
 
-  double get _thisWeekDistance => _thisWeekEntries.fold<double>(
-        0,
-        (sum, entry) => sum + entry.distanceKm,
-      );
+  double get _thisWeekDistance =>
+      _thisWeekEntries.fold<double>(0, (sum, entry) => sum + entry.distanceKm);
 
   Future<void> _addWalk() async {
     final entry = await showDialog<WalkEntry>(
@@ -76,9 +75,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await widget.store.saveEntries(updatedEntries);
       if (!mounted) return;
       setState(() => _entries = updatedEntries);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Walk added to your log')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Walk added to your log')));
     } catch (error) {
       if (!mounted) return;
       _showStorageError(error);
@@ -122,7 +121,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     if (shouldDelete != true || !mounted) return;
 
-    final updatedEntries = _entries.where((item) => item.id != entry.id).toList();
+    final updatedEntries = _entries
+        .where((item) => item.id != entry.id)
+        .toList();
     try {
       await widget.store.saveEntries(updatedEntries);
       if (!mounted) return;
@@ -147,33 +148,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _loadError != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Your walk log could not be opened.'),
-                          const SizedBox(height: 8),
-                          Text(_loadError.toString(), textAlign: TextAlign.center),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () {
-                              setState(() => _isLoading = true);
-                              _load();
-                            },
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Try again'),
-                          ),
-                        ],
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Your walk log could not be opened.'),
+                      const SizedBox(height: 8),
+                      Text(_loadError.toString(), textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: () {
+                          setState(() => _isLoading = true);
+                          _load();
+                        },
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Try again'),
                       ),
-                    ),
-                  )
-                : IndexedStack(
+                    ],
+                  ),
+                ),
+              )
+            : IndexedStack(
                 index: _selectedTab,
                 children: [
                   _buildOverview(colors),
                   _buildHistory(colors),
+                  _buildSettings(colors),
                 ],
               ),
       ),
@@ -182,14 +184,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onDestinationSelected: (index) => setState(() => _selectedTab = index),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.space_dashboard_outlined),
-            selectedIcon: Icon(Icons.space_dashboard_rounded),
-            label: 'This week',
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.view_list_outlined),
-            selectedIcon: Icon(Icons.view_list_rounded),
-            label: 'All walks',
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history_rounded),
+            label: 'History',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings_rounded),
+            label: 'Setting',
           ),
         ],
       ),
@@ -215,17 +222,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text(
                     'WALKING DISTANCE LOG',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                        ),
+                      color: colors.primary,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Your week in motion',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                 ],
               ),
@@ -233,7 +239,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             CircleAvatar(
               radius: 25,
               backgroundColor: colors.primaryContainer,
-              child: Icon(Icons.directions_walk_rounded, color: colors.onPrimaryContainer),
+              child: Icon(
+                Icons.directions_walk_rounded,
+                color: colors.onPrimaryContainer,
+              ),
             ),
           ],
         ),
@@ -242,32 +251,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 18),
         _buildWeekChart(colors),
         const SizedBox(height: 24),
-        _sectionTitle('Recent walks', trailing: _entries.isNotEmpty
-            ? TextButton(
-                onPressed: () => setState(() => _selectedTab = 1),
-                child: const Text('See all'),
-              )
-            : null),
+        _sectionTitle(
+          'Recent walks',
+          trailing: _entries.isNotEmpty
+              ? TextButton(
+                  onPressed: () => setState(() => _selectedTab = 1),
+                  child: const Text('See all'),
+                )
+              : null,
+        ),
         const SizedBox(height: 8),
         if (recentEntries.isEmpty)
           _EmptyWalksCard(colors: colors)
         else
-          ...recentEntries.map((entry) => _WalkTile(
-                entry: entry,
-                colors: colors,
-                onDelete: () => _deleteWalk(entry),
-              )),
+          ...recentEntries.map(
+            (entry) => _WalkTile(
+              entry: entry,
+              colors: colors,
+              onDelete: () => _deleteWalk(entry),
+            ),
+          ),
         const SizedBox(height: 18),
         Row(
           children: [
-            Icon(Icons.lock_outline_rounded, size: 16, color: colors.onSurfaceVariant),
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 16,
+              color: colors.onSurfaceVariant,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Your walks stay on this device. No account needed.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.onSurfaceVariant),
               ),
             ),
           ],
@@ -293,10 +310,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Text(
                     'WEEKLY DISTANCE',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: colors.onPrimary.withValues(alpha: 0.78),
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
-                        ),
+                      color: colors.onPrimary.withValues(alpha: 0.78),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -313,19 +330,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(
                   _formatDistance(_thisWeekDistance),
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        color: colors.onPrimary,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                      ),
+                    color: colors.onPrimary,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(left: 8, bottom: 4),
                   child: Text(
                     'of ${_formatDistance(_weeklyTargetKm)} km',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: colors.onPrimary.withValues(alpha: 0.82),
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: colors.onPrimary.withValues(alpha: 0.82),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -346,9 +363,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ? 'Weekly target reached. Nicely done!'
                   : '${_formatDistance(remaining)} km to reach your goal',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: colors.onPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -378,14 +395,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             Text(
               'Your week',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 2),
             Text(
               '${_shortDate(start)} – ${_shortDate(start.add(const Duration(days: 6)))}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 18),
             SizedBox(
@@ -394,8 +411,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: List<Widget>.generate(7, (index) {
                   final amount = distances[index];
-                  final isToday = _sameDay(today, start.add(Duration(days: index)));
-                  final heightFactor = amount == 0 ? 0.06 : (amount / largest).clamp(0.12, 1.0);
+                  final isToday = _sameDay(
+                    today,
+                    start.add(Duration(days: index)),
+                  );
+                  final heightFactor = amount == 0
+                      ? 0.06
+                      : (amount / largest).clamp(0.12, 1.0);
                   return Expanded(
                     child: Column(
                       children: [
@@ -418,10 +440,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: 9),
                         Text(
-                          _weekdayInitial(start.add(Duration(days: index)).weekday),
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: isToday ? colors.primary : colors.onSurfaceVariant,
-                                fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                          _weekdayInitial(
+                            start.add(Duration(days: index)).weekday,
+                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: isToday
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                                fontWeight: isToday
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
                               ),
                         ),
                       ],
@@ -447,16 +476,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               Text(
                 'Your walk log',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
                 '${_entries.length} ${_entries.length == 1 ? 'walk' : 'walks'} recorded on this device',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
@@ -467,13 +494,87 @@ class _DashboardScreenState extends State<DashboardScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                   children: _entries
-                      .map((entry) => _WalkTile(
-                            entry: entry,
-                            colors: colors,
-                            onDelete: () => _deleteWalk(entry),
-                          ))
+                      .map(
+                        (entry) => _WalkTile(
+                          entry: entry,
+                          colors: colors,
+                          onDelete: () => _deleteWalk(entry),
+                        ),
+                      )
                       .toList(),
                 ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettings(ColorScheme colors) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 100),
+      children: [
+        Text(
+          'Settings',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'Personalize your walking goal',
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: colors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 20),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            leading: CircleAvatar(
+              backgroundColor: colors.primaryContainer,
+              child: Icon(Icons.flag_rounded, color: colors.onPrimaryContainer),
+            ),
+            title: const Text('Weekly distance target'),
+            subtitle: Text('${_formatDistance(_weeklyTargetKm)} km per week'),
+            trailing: IconButton(
+              tooltip: 'Change weekly target',
+              onPressed: _changeTarget,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            leading: CircleAvatar(
+              backgroundColor: colors.primaryContainer,
+              child: Icon(
+                Icons.lock_outline_rounded,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            title: const Text('Private by design'),
+            subtitle: const Text(
+              'Your walks and goal stay on this device. No account or cloud sync.',
+            ),
+            isThreeLine: true,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            leading: CircleAvatar(
+              backgroundColor: colors.primaryContainer,
+              child: Icon(
+                Icons.directions_walk_rounded,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            title: const Text('Walking Distance Log'),
+            subtitle: const Text(
+              'A simple way to keep moving, one walk at a time.',
+            ),
+            isThreeLine: true,
+          ),
         ),
       ],
     );
@@ -485,9 +586,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Expanded(
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         ?trailing,
@@ -561,8 +661,12 @@ class _WalkEntryDialogState extends State<_WalkEntryDialog> {
                   suffixText: 'km',
                   hintText: 'e.g. 3.5',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
                 validator: (value) {
                   final distance = double.tryParse(value?.trim() ?? '');
                   if (distance == null || !distance.isFinite || distance <= 0) {
@@ -597,10 +701,7 @@ class _WalkEntryDialogState extends State<_WalkEntryDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _save,
-          child: const Text('Save walk'),
-        ),
+        FilledButton(onPressed: _save, child: const Text('Save walk')),
       ],
     );
   }
@@ -622,7 +723,9 @@ class _TargetDialogState extends State<_TargetDialog> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: _formatDistance(widget.currentTargetKm));
+    _controller = TextEditingController(
+      text: _formatDistance(widget.currentTargetKm),
+    );
   }
 
   @override
@@ -651,7 +754,9 @@ class _TargetDialogState extends State<_TargetDialog> {
             suffixText: 'km per week',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+          ],
           validator: (value) {
             final target = double.tryParse(value?.trim() ?? '');
             if (target == null || !target.isFinite || target <= 0) {
@@ -691,23 +796,30 @@ class _WalkTile extends StatelessWidget {
         contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
         leading: CircleAvatar(
           backgroundColor: colors.primaryContainer,
-          child: Icon(Icons.directions_walk_rounded, color: colors.onPrimaryContainer),
+          child: Icon(
+            Icons.directions_walk_rounded,
+            color: colors.onPrimaryContainer,
+          ),
         ),
         title: Text(
           '${_formatDistance(entry.distanceKm)} km',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(
-          entry.note.isEmpty ? _longDate(entry.date) : '${_longDate(entry.date)} · ${entry.note}',
+          entry.note.isEmpty
+              ? _longDate(entry.date)
+              : '${_longDate(entry.date)} · ${entry.note}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         trailing: IconButton(
           tooltip: 'Remove walk',
           onPressed: onDelete,
-          icon: Icon(Icons.delete_outline_rounded, color: colors.onSurfaceVariant),
+          icon: Icon(
+            Icons.delete_outline_rounded,
+            color: colors.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -726,21 +838,23 @@ class _EmptyWalksCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Column(
           children: [
-            Icon(Icons.directions_walk_rounded, size: 36, color: colors.primary),
+            Icon(
+              Icons.directions_walk_rounded,
+              size: 36,
+              color: colors.primary,
+            ),
             const SizedBox(height: 10),
             Text(
               'Your first walk starts here',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 5),
             Text(
               'Add a distance whenever you finish a walk.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -755,7 +869,9 @@ DateTime _weekStart(DateTime date) {
 }
 
 bool _sameDay(DateTime first, DateTime second) =>
-    first.year == second.year && first.month == second.month && first.day == second.day;
+    first.year == second.year &&
+    first.month == second.month &&
+    first.day == second.day;
 
 String _formatDistance(double distance) {
   return distance == distance.roundToDouble()
@@ -763,23 +879,46 @@ String _formatDistance(double distance) {
       : distance.toStringAsFixed(1);
 }
 
-String _weekdayInitial(int weekday) => const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday - 1];
+String _weekdayInitial(int weekday) =>
+    const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday - 1];
 
-String _shortDate(DateTime date) => '${_monthAbbreviation(date.month)} ${date.day}';
+String _shortDate(DateTime date) =>
+    '${_monthAbbreviation(date.month)} ${date.day}';
 
 String _longDate(DateTime date) {
   final today = DateTime.now();
   final normalized = DateTime(date.year, date.month, date.day);
   final normalizedToday = DateTime(today.year, today.month, today.day);
-  if (_sameDay(normalized, normalizedToday)) return 'Today, ${_shortDate(date)}';
+  if (_sameDay(normalized, normalizedToday)) {
+    return 'Today, ${_shortDate(date)}';
+  }
   if (_sameDay(normalized, normalizedToday.subtract(const Duration(days: 1)))) {
     return 'Yesterday, ${_shortDate(date)}';
   }
   return '${_weekdayName(date.weekday)}, ${_monthAbbreviation(date.month)} ${date.day}';
 }
 
-String _monthAbbreviation(int month) =>
-    const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1];
+String _monthAbbreviation(int month) => const [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+][month - 1];
 
-String _weekdayName(int weekday) =>
-    const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][weekday - 1];
+String _weekdayName(int weekday) => const [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+][weekday - 1];

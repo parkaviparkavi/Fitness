@@ -8,6 +8,8 @@ The overview shows this week's distance, goal progress, a daily activity chart,
 and recent walks. Entries can be added for a past date, include an optional note,
 and can be removed from the complete walk history. The interface uses a bright
 green-and-white palette, larger text, and generous touch targets for readability.
+The app opens with a branded splash screen and provides Home, History, and Setting
+tabs for quick access to progress, saved walks, and the weekly target.
 
 ```powershell
 flutter pub get
