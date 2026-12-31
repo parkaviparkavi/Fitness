@@ -20,6 +20,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoading = true;
   int _selectedTab = 0;
   Object? _loadError;
+  bool _initialTargetDialogShowing = false;
 
   @override
   void initState() {
@@ -37,6 +38,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _isLoading = false;
         _loadError = null;
       });
+      if (!data.hasWeeklyTarget) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_initialTargetDialogShowing) {
+            _showInitialTargetDialog();
+          }
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -63,6 +71,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   double get _thisWeekDistance =>
       _thisWeekEntries.fold<double>(0, (sum, entry) => sum + entry.distanceKm);
+
+  void _showInitialTargetDialog() {
+    _initialTargetDialogShowing = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _InitialTargetDialog(onSave: _saveInitialTarget),
+    ).whenComplete(() => _initialTargetDialogShowing = false);
+  }
+
+  Future<void> _saveInitialTarget(double targetKm) async {
+    await widget.store.saveWeeklyTarget(targetKm);
+    if (!mounted) return;
+    setState(() => _weeklyTargetKm = targetKm);
+  }
 
   Map<DateTime, List<WalkEntry>> get _entriesByWeek {
     final groups = <DateTime, List<WalkEntry>>{};
@@ -646,6 +669,110 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         ?trailing,
       ],
+    );
+  }
+}
+
+class _InitialTargetDialog extends StatefulWidget {
+  const _InitialTargetDialog({required this.onSave});
+
+  final Future<void> Function(double targetKm) onSave;
+
+  @override
+  State<_InitialTargetDialog> createState() => _InitialTargetDialogState();
+}
+
+class _InitialTargetDialogState extends State<_InitialTargetDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _controller = TextEditingController();
+  String? _saveError;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+
+    try {
+      await widget.onSave(double.parse(_controller.text.trim()));
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _saveError = 'Could not save your weekly target: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('Set your weekly target'),
+        content: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Choose the distance you would like to walk each week.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const ValueKey('weekly-target'),
+                controller: _controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Weekly target',
+                  hintText: 'e.g. 25',
+                  suffixText: 'km',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                validator: (value) {
+                  final target = double.tryParse(value?.trim() ?? '');
+                  if (target == null || !target.isFinite || target <= 0) {
+                    return 'Enter a target greater than zero';
+                  }
+                  return null;
+                },
+              ),
+              if (_saveError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _saveError!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: _isSaving ? null : _save,
+            child: Text(_isSaving ? 'Saving...' : 'Set target'),
+          ),
+        ],
+      ),
     );
   }
 }

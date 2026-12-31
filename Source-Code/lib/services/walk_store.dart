@@ -5,10 +5,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/walk_entry.dart';
 
 class WalkData {
-  const WalkData({required this.entries, required this.weeklyTargetKm});
+  const WalkData({
+    required this.entries,
+    required this.weeklyTargetKm,
+    required this.hasWeeklyTarget,
+  });
 
   final List<WalkEntry> entries;
   final double weeklyTargetKm;
+  final bool hasWeeklyTarget;
 }
 
 class WalkStore {
@@ -24,12 +29,14 @@ class WalkStore {
     final entries = encodedEntries == null
         ? <WalkEntry>[]
         : (jsonDecode(encodedEntries) as List<dynamic>)
-            .map((item) => WalkEntry.fromJson(item as Map<String, dynamic>))
-            .toList();
+              .map((item) => WalkEntry.fromJson(item as Map<String, dynamic>))
+              .toList();
+    final savedTargetKm = preferences.getDouble(_targetKey);
 
     return WalkData(
       entries: entries,
-      weeklyTargetKm: preferences.getDouble(_targetKey) ?? defaultWeeklyTargetKm,
+      weeklyTargetKm: savedTargetKm ?? defaultWeeklyTargetKm,
+      hasWeeklyTarget: savedTargetKm != null,
     );
   }
 

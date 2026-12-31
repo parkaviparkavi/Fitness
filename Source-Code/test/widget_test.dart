@@ -20,7 +20,41 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
-    expect(find.text('Your week in motion'), findsOneWidget);
+    expect(find.text('Set your weekly target'), findsOneWidget);
+  });
+
+  testWidgets('asks for a weekly target on first launch and remembers it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const WalkingDistanceLogApp());
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set your weekly target'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(const ValueKey('weekly-target')))
+          .controller
+          ?.text,
+      isEmpty,
+    );
+    await tester.tap(find.text('Set target'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a target greater than zero'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('weekly-target')), '18');
+    await tester.tap(find.text('Set target'));
+    await tester.pumpAndSettle();
+    expect(find.text('Set your weekly target'), findsNothing);
+    expect(find.text('of 18 km'), findsOneWidget);
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getDouble('weekly_target_km'), 18);
+
+    await tester.pumpWidget(const WalkingDistanceLogApp());
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    expect(find.text('Set your weekly target'), findsNothing);
+    expect(find.text('of 18 km'), findsOneWidget);
   });
 
   testWidgets('shows weekly progress and the default target', (tester) async {
@@ -392,6 +426,11 @@ Future<void> _launchApp(WidgetTester tester) async {
   await tester.pumpWidget(const WalkingDistanceLogApp());
   await tester.pump(const Duration(milliseconds: 1500));
   await tester.pumpAndSettle();
+  if (find.text('Set your weekly target').evaluate().isNotEmpty) {
+    await tester.enterText(find.byKey(const ValueKey('weekly-target')), '25');
+    await tester.tap(find.text('Set target'));
+    await tester.pumpAndSettle();
+  }
 }
 
 Map<String, Object?> _walkJson(String id, DateTime date, int distanceKm) => {

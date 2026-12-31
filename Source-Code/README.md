@@ -1,7 +1,8 @@
 # Walking Distance Log
 
 Walking Distance Log is a Flutter app for manually recording walks and working
-toward a weekly distance target. It requires no account and stores walk entries
+toward a weekly distance target, which users choose the first time they open the
+app. It requires no account and stores walk entries
 and the target locally on the device using shared preferences.
 
 The overview shows this week's distance, goal progress, a daily activity chart,
