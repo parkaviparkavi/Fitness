@@ -16,7 +16,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
   final _durationController = TextEditingController();
   final _locationController = TextEditingController();
   final _noteController = TextEditingController();
-  DateTime _date = DateTime.now();
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
 
   @override
   void dispose() {
@@ -28,11 +28,12 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
   }
 
   Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
     final selected = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: _date.isAfter(today) ? today : _date,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      lastDate: today,
     );
     if (selected != null) {
       setState(() => _date = selected);
@@ -41,6 +42,12 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
 
   void _saveWalk() {
     if (!_formKey.currentState!.validate()) return;
+    if (_date.isAfter(DateUtils.dateOnly(DateTime.now()))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Walk date cannot be in the future.')),
+      );
+      return;
+    }
 
     final now = DateTime.now();
     Navigator.pop(
@@ -93,7 +100,10 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                           ),
                         ),
                         title: const Text('Date'),
-                        subtitle: Text(_formatWalkDate(_date)),
+                        subtitle: Text(
+                          _formatWalkDate(_date),
+                          key: const ValueKey('walk-date-value'),
+                        ),
                         trailing: const Icon(Icons.edit_calendar_outlined),
                       ),
                     ),

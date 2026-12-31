@@ -89,6 +89,53 @@ void main() {
     expect(find.text('3.5 km'), findsOneWidget);
   });
 
+  testWidgets('defaults to today and blocks navigation to future dates', (
+    tester,
+  ) async {
+    await _launchApp(tester);
+    await tester.tap(find.text('Log a walk'));
+    await tester.pumpAndSettle();
+
+    final today = DateUtils.dateOnly(DateTime.now());
+    final weekdayNames = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    final monthNames = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    expect(
+      find.text(
+        '${weekdayNames[today.weekday - 1]}, '
+        '${monthNames[today.month - 1]} ${today.day}',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Date'));
+    await tester.pumpAndSettle();
+    final calendar = tester.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    expect(DateUtils.dateOnly(calendar.lastDate), today);
+  });
+
   test('reads older walk records without a duration', () {
     final entry = WalkEntry.fromJson({
       'id': 'legacy',
