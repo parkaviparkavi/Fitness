@@ -91,4 +91,19 @@ class WalkStore {
       throw StateError('Appearance setting could not be saved on this device.');
     }
   }
+
+  Future<void> clearAllData() async {
+    final preferences = await SharedPreferences.getInstance();
+    for (final key in [
+      _entriesKey,
+      _targetKey,
+      _distanceUnitKey,
+      _darkModeKey,
+    ]) {
+      final removed = await preferences.remove(key);
+      if (!removed) {
+        throw StateError('App data could not be completely cleared.');
+      }
+    }
+  }
 }

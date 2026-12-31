@@ -46,6 +46,11 @@ class _WalkingDistanceLogAppState extends State<WalkingDistanceLogApp> {
     setState(() => _isDarkMode = isDarkMode);
   }
 
+  Future<void> _resetThemeMode() async {
+    if (!mounted) return;
+    setState(() => _isDarkMode = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -60,6 +65,7 @@ class _WalkingDistanceLogAppState extends State<WalkingDistanceLogApp> {
               isDarkMode: _isDarkMode,
               isThemeReady: _isThemeReady,
               onThemeModeChanged: _saveThemeMode,
+              onAllDataCleared: _resetThemeMode,
             )
           : _ThemeLoadError(
               error: _themeLoadError!,
@@ -81,12 +87,14 @@ class _SplashScreenGate extends StatefulWidget {
     required this.isDarkMode,
     required this.isThemeReady,
     required this.onThemeModeChanged,
+    required this.onAllDataCleared,
   });
 
   final WalkStore store;
   final bool isDarkMode;
   final bool isThemeReady;
   final Future<void> Function(bool isDarkMode) onThemeModeChanged;
+  final Future<void> Function() onAllDataCleared;
 
   @override
   State<_SplashScreenGate> createState() => _SplashScreenGateState();
@@ -120,6 +128,7 @@ class _SplashScreenGateState extends State<_SplashScreenGate> {
               store: widget.store,
               isDarkMode: widget.isDarkMode,
               onThemeModeChanged: widget.onThemeModeChanged,
+              onAllDataCleared: widget.onAllDataCleared,
             )
           : const _SplashScreen(key: ValueKey('splash')),
     );

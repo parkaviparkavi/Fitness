@@ -12,11 +12,13 @@ class DashboardScreen extends StatefulWidget {
     this.store = const WalkStore(),
     required this.isDarkMode,
     required this.onThemeModeChanged,
+    required this.onAllDataCleared,
   });
 
   final WalkStore store;
   final bool isDarkMode;
   final Future<void> Function(bool isDarkMode) onThemeModeChanged;
+  final Future<void> Function() onAllDataCleared;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -89,7 +91,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     (sum, entry) => sum + (entry.durationMinutes ?? 0),
   );
 
-  void _showInitialTargetDialog() {
+  void _showInitialTargetDialog({bool afterClear = false}) {
     _initialTargetDialogShowing = true;
     showDialog<void>(
       context: context,
@@ -97,6 +99,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context) => _InitialTargetDialog(
         onSave: _saveInitialTarget,
         distanceUnit: _distanceUnit,
+        afterClear: afterClear,
       ),
     ).whenComplete(() => _initialTargetDialogShowing = false);
   }
@@ -222,6 +225,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _showStorageError(error);
     } finally {
       if (mounted) setState(() => _isSavingThemeMode = false);
+    }
+  }
+
+  Future<void> _confirmClearAllData() async {
+    final shouldClear = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear all data?'),
+        content: const Text(
+          'This permanently deletes all walks and resets your weekly target, '
+          'distance unit, and appearance preference on this device. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear all data'),
+          ),
+        ],
+      ),
+    );
+    if (shouldClear != true || !mounted) return;
+
+    try {
+      await widget.store.clearAllData();
+      if (!mounted) return;
+      setState(() {
+        _entries = [];
+        _weeklyTargetKm = WalkStore.defaultWeeklyTargetKm;
+        _distanceUnit = DistanceUnit.kilometers;
+        _selectedTab = 0;
+      });
+      await widget.onAllDataCleared();
+      if (!mounted) return;
+      _showInitialTargetDialog(afterClear: true);
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
     }
   }
 
@@ -889,6 +938,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
             isThreeLine: true,
           ),
         ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            leading: CircleAvatar(
+              backgroundColor: colors.errorContainer,
+              child: Icon(
+                Icons.delete_forever_outlined,
+                color: colors.onErrorContainer,
+              ),
+            ),
+            title: Text(
+              'Clear All Data',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: colors.error, fontWeight: FontWeight.w800),
+            ),
+            subtitle: const Text(
+              'Delete saved walks and reset all preferences.',
+            ),
+            trailing: TextButton(
+              key: const ValueKey('clear-all-data'),
+              onPressed: _confirmClearAllData,
+              style: TextButton.styleFrom(foregroundColor: colors.error),
+              child: const Text('Clear'),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -913,10 +989,12 @@ class _InitialTargetDialog extends StatefulWidget {
   const _InitialTargetDialog({
     required this.onSave,
     required this.distanceUnit,
+    required this.afterClear,
   });
 
   final Future<void> Function(double targetKm) onSave;
   final DistanceUnit distanceUnit;
+  final bool afterClear;
 
   @override
   State<_InitialTargetDialog> createState() => _InitialTargetDialogState();
@@ -969,7 +1047,10 @@ class _InitialTargetDialogState extends State<_InitialTargetDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Choose the distance you would like to walk each week.',
+                widget.afterClear
+                    ? 'All data was cleared. Choose a new weekly target to '
+                          'start fresh.'
+                    : 'Choose the distance you would like to walk each week.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),

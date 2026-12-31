@@ -11,6 +11,7 @@ met, a daily distance bar chart, and recent walks.
 Choose kilometers or miles in Settings; distances are converted for display and
 walks and weekly targets remain stored in kilometers on the device.
 Light and dark appearances are also available and remembered on this device.
+Settings can clear all saved walks and preferences after confirmation.
 History groups all saved walks into Monday-to-Sunday weeks,
 newest first. The Add Walk screen records date, distance, duration, optional
 location, and a note; saved walks can be edited or removed from the complete

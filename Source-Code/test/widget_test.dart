@@ -143,6 +143,62 @@ void main() {
     expect(preferences.getBool('dark_mode'), isFalse);
   });
 
+  testWidgets('clears all saved data only after confirmation', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 10.0,
+      'distance_unit': 'miles',
+      'dark_mode': true,
+      'walk_entries': jsonEncode([
+        _walkJson('walk-to-clear', today, 4, durationMinutes: 30),
+      ]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    await tester.tap(find.byKey(const ValueKey('clear-all-data')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear all data?'), findsOneWidget);
+    expect(
+      find.textContaining('This permanently deletes all walks'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(preferences.getDouble('weekly_target_km'), 10);
+    expect(preferences.getString('distance_unit'), 'miles');
+    expect(preferences.getBool('dark_mode'), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('clear-all-data')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear all data'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set your weekly target'), findsOneWidget);
+    expect(find.textContaining('All data was cleared.'), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.text('Set your weekly target'))).brightness,
+      Brightness.light,
+    );
+    expect(preferences.getString('walk_entries'), isNull);
+    expect(preferences.getDouble('weekly_target_km'), isNull);
+    expect(preferences.getString('distance_unit'), isNull);
+    expect(preferences.getBool('dark_mode'), isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('weekly-target')), '12');
+    await tester.tap(find.text('Set target'));
+    await tester.pumpAndSettle();
+    expect(find.text('of 12 km'), findsOneWidget);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Every great walk starts with one step.'), findsOneWidget);
+  });
+
   testWidgets('shows a friendly message when history is empty', (tester) async {
     await _launchApp(tester);
     await tester.tap(find.text('History'));
