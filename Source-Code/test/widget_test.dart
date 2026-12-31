@@ -117,6 +117,44 @@ void main() {
     expect(nextOldest, lessThan(oldest));
   });
 
+  testWidgets('groups Sunday through Monday into separate weeks', (
+    tester,
+  ) async {
+    final thisMonday = _weekStartForTest(DateUtils.dateOnly(DateTime.now()));
+    final lastMonday = thisMonday.subtract(const Duration(days: 7));
+    SharedPreferences.setMockInitialValues({
+      'walk_entries': jsonEncode([
+        _walkJson('last-monday', lastMonday, 1),
+        _walkJson('last-sunday', lastMonday.add(const Duration(days: 6)), 2),
+        _walkJson('this-monday', thisMonday, 3),
+      ]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('This week ·'), findsOneWidget);
+    expect(find.textContaining('Last week ·'), findsOneWidget);
+    expect(find.text('3 walks recorded on this device'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.textContaining('This week ·')).dy,
+      lessThan(tester.getTopLeft(find.text('3 km')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('3 km')).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Last week ·')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.textContaining('Last week ·')).dy,
+      lessThan(tester.getTopLeft(find.text('2 km')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('2 km')).dy,
+      lessThan(tester.getTopLeft(find.text('1 km')).dy),
+    );
+  });
+
   testWidgets('requires positive distance and duration', (tester) async {
     await _launchApp(tester);
     await tester.tap(find.text('Log a walk'));
@@ -252,3 +290,8 @@ Map<String, Object?> _walkJson(String id, DateTime date, int distanceKm) => {
   'location': '',
   'note': '',
 };
+
+DateTime _weekStartForTest(DateTime date) {
+  final day = DateUtils.dateOnly(date);
+  return day.subtract(Duration(days: day.weekday - DateTime.monday));
+}

@@ -5,7 +5,8 @@ toward a weekly distance target. It requires no account and stores walk entries
 and the target locally on the device using shared preferences.
 
 The overview shows this week's distance, goal progress, a daily activity chart,
-and recent walks. The Add Walk screen records date, distance, duration, optional
+and recent walks. History groups all saved walks into Monday-to-Sunday weeks,
+newest first. The Add Walk screen records date, distance, duration, optional
 location, and a note; saved walks can be removed from the complete history. The interface uses a bright
 green-and-white palette, larger text, and generous touch targets for readability.
 The app opens with a branded splash screen and provides Home, History, and Setting

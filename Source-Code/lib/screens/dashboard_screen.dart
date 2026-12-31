@@ -64,6 +64,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double get _thisWeekDistance =>
       _thisWeekEntries.fold<double>(0, (sum, entry) => sum + entry.distanceKm);
 
+  Map<DateTime, List<WalkEntry>> get _entriesByWeek {
+    final groups = <DateTime, List<WalkEntry>>{};
+    for (final entry in _entries) {
+      final weekStart = _weekStart(entry.day);
+      (groups[weekStart] ??= <WalkEntry>[]).add(entry);
+    }
+    return groups;
+  }
+
   Future<void> _addWalk() async {
     final entry = await Navigator.push<WalkEntry>(
       context,
@@ -496,15 +505,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ? Center(child: _EmptyWalksCard(colors: colors))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                  children: _entries
-                      .map(
+                  children: [
+                    for (final group in _entriesByWeek.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
+                        child: Text(
+                          _weekSectionTitle(group.key),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ),
+                      ...group.value.map(
                         (entry) => _WalkTile(
                           entry: entry,
                           colors: colors,
                           onDelete: () => _deleteWalk(entry),
                         ),
-                      )
-                      .toList(),
+                      ),
+                    ],
+                  ],
                 ),
         ),
       ],
@@ -779,6 +801,20 @@ String _weekdayInitial(int weekday) =>
 
 String _shortDate(DateTime date) =>
     '${_monthAbbreviation(date.month)} ${date.day}';
+
+String _weekSectionTitle(DateTime weekStart) {
+  final currentWeekStart = _weekStart(DateTime.now());
+  final lastWeekStart = currentWeekStart.subtract(const Duration(days: 7));
+  final weekEnd = weekStart.add(const Duration(days: 6));
+  final dateRange = weekStart.year == weekEnd.year
+      ? '${_shortDate(weekStart)} – ${_shortDate(weekEnd)}'
+      : '${_shortDate(weekStart)} ${weekStart.year} – '
+            '${_shortDate(weekEnd)} ${weekEnd.year}';
+
+  if (weekStart == currentWeekStart) return 'This week · $dateRange';
+  if (weekStart == lastWeekStart) return 'Last week · $dateRange';
+  return 'Week of $dateRange';
+}
 
 String _longDate(DateTime date) {
   final today = DateTime.now();
