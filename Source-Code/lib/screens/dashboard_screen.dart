@@ -454,10 +454,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             if (progress >= 1) ...[
               const SizedBox(height: 8),
-              Text(
-                'Weekly target reached. Nicely done!',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.onPrimary.withValues(alpha: 0.88)),
+              Row(
+                children: [
+                  Icon(
+                    Icons.celebration_rounded,
+                    color: colors.onPrimary.withValues(alpha: 0.9),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Congratulations! You reached your weekly distance target!',
+                      key: const ValueKey('weekly-goal-congratulations'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],

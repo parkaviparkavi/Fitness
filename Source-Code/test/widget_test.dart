@@ -199,7 +199,10 @@ void main() {
 
     expect(find.text('120% complete'), findsOneWidget);
     expect(find.text('0 km remaining'), findsOneWidget);
-    expect(find.text('Weekly target reached. Nicely done!'), findsOneWidget);
+    expect(
+      find.text('Congratulations! You reached your weekly distance target!'),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<LinearProgressIndicator>(
@@ -207,6 +210,26 @@ void main() {
           )
           .value,
       1,
+    );
+  });
+
+  testWidgets('congratulates when the weekly target is reached exactly', (
+    tester,
+  ) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 5.0,
+      'walk_entries': jsonEncode([
+        _walkJson('target-reached', today, 5, durationMinutes: 45),
+      ]),
+    });
+
+    await _launchApp(tester);
+
+    expect(find.text('100% complete'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('weekly-goal-congratulations')),
+      findsOneWidget,
     );
   });
 
