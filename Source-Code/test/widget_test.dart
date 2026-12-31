@@ -94,6 +94,35 @@ void main() {
     expect(theme.textTheme.headlineSmall?.fontSize, 26);
   });
 
+  testWidgets('home target shortcut and recent-walk link work', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 25.0,
+      'walk_entries': jsonEncode([_walkJson('recent-walk', today, 2)]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.byTooltip('Change weekly target'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('of 25 km'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Change weekly target'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('weekly-target')), '30');
+    await tester.tap(find.text('Save target'));
+    await tester.pumpAndSettle();
+    expect(find.text('of 30 km'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your walk log'), findsOneWidget);
+    expect(find.text('2 km'), findsOneWidget);
+  });
+
   testWidgets('switches and remembers light and dark appearance', (
     tester,
   ) async {
@@ -465,6 +494,87 @@ void main() {
     expect(savedEntries, isEmpty);
   });
 
+  testWidgets('updates weekly totals after editing and deleting a walk', (
+    tester,
+  ) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 25.0,
+      'walk_entries': jsonEncode([
+        _walkJson('edit-walk', today, 2, durationMinutes: 30),
+        _walkJson('keep-walk', today, 3, durationMinutes: 60),
+      ]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit walk').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('walk-distance')), '4');
+    await tester.enterText(find.byKey(const ValueKey('walk-duration')), '45');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-distance-total')))
+          .data,
+      '7 km',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-duration-total')))
+          .data,
+      '1h 45m',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('week-walk-count'))).data,
+      '2',
+    );
+    expect(find.text('28% complete'), findsOneWidget);
+    expect(find.text('18 km remaining'), findsOneWidget);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove walk').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-distance-total')))
+          .data,
+      '3 km',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-duration-total')))
+          .data,
+      '1h',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('week-walk-count'))).data,
+      '1',
+    );
+    expect(find.text('12% complete'), findsOneWidget);
+    expect(find.text('22 km remaining'), findsOneWidget);
+
+    final preferences = await SharedPreferences.getInstance();
+    final savedEntries =
+        jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;
+    expect(savedEntries, hasLength(1));
+    expect(savedEntries.single['id'], 'keep-walk');
+    expect(savedEntries.single['distanceKm'], 3);
+  });
+
   testWidgets('edits a saved walk and persists the same entry', (tester) async {
     final today = DateUtils.dateOnly(DateTime.now());
     SharedPreferences.setMockInitialValues({
@@ -615,6 +725,36 @@ void main() {
       find.byType(CalendarDatePicker),
     );
     expect(DateUtils.dateOnly(calendar.lastDate), today);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarDatePicker), findsNothing);
+
+    await tester.tap(find.text('Date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarDatePicker), findsNothing);
+  });
+
+  testWidgets('recovers from an unreadable walk log with retry', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 25.0,
+      'walk_entries': 'not valid json',
+    });
+
+    await tester.pumpWidget(const WalkingDistanceLogApp());
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    expect(find.text('Your walk log could not be opened.'), findsOneWidget);
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('walk_entries', jsonEncode([]));
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your walk log could not be opened.'), findsNothing);
+    expect(find.text('Your week in motion'), findsOneWidget);
   });
 
   test('reads older walk records without a duration', () {
