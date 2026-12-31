@@ -96,6 +96,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _editWalk(WalkEntry entry) async {
+    final updatedEntry = await Navigator.push<WalkEntry>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddWalkScreen(walk: entry),
+      ),
+    );
+    if (updatedEntry == null || !mounted) return;
+
+    final updatedEntries = _sortEntries(
+      _entries.map(
+        (existing) => existing.id == updatedEntry.id ? updatedEntry : existing,
+      ),
+    );
+    try {
+      await widget.store.saveEntries(updatedEntries);
+      if (!mounted) return;
+      setState(() => _entries = updatedEntries);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Walk updated on this phone.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
+    }
+  }
+
   Future<void> _changeTarget() async {
     final targetKm = await showDialog<double>(
       context: context,
@@ -280,6 +307,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             (entry) => _WalkTile(
               entry: entry,
               colors: colors,
+              onEdit: () => _editWalk(entry),
               onDelete: () => _deleteWalk(entry),
             ),
           ),
@@ -522,6 +550,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         (entry) => _WalkTile(
                           entry: entry,
                           colors: colors,
+                          onEdit: () => _editWalk(entry),
                           onDelete: () => _deleteWalk(entry),
                         ),
                       ),
@@ -695,11 +724,13 @@ class _WalkTile extends StatelessWidget {
   const _WalkTile({
     required this.entry,
     required this.colors,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final WalkEntry entry;
   final ColorScheme colors;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -730,13 +761,23 @@ class _WalkTile extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: IconButton(
-          tooltip: 'Remove walk',
-          onPressed: onDelete,
-          icon: Icon(
-            Icons.delete_outline_rounded,
-            color: colors.onSurfaceVariant,
-          ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Edit walk',
+              onPressed: onEdit,
+              icon: Icon(Icons.edit_outlined, color: colors.primary),
+            ),
+            IconButton(
+              tooltip: 'Remove walk',
+              onPressed: onDelete,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );

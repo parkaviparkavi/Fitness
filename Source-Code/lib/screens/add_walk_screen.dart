@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../models/walk_entry.dart';
 
 class AddWalkScreen extends StatefulWidget {
-  const AddWalkScreen({super.key});
+  const AddWalkScreen({super.key, this.walk});
+
+  final WalkEntry? walk;
 
   @override
   State<AddWalkScreen> createState() => _AddWalkScreenState();
@@ -12,11 +14,28 @@ class AddWalkScreen extends StatefulWidget {
 
 class _AddWalkScreenState extends State<AddWalkScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _distanceController = TextEditingController(text: '0');
-  final _durationController = TextEditingController(text: '0');
-  final _locationController = TextEditingController();
-  final _noteController = TextEditingController();
+  late final TextEditingController _distanceController;
+  late final TextEditingController _durationController;
+  late final TextEditingController _locationController;
+  late final TextEditingController _noteController;
   DateTime _date = DateUtils.dateOnly(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    final walk = widget.walk;
+    _distanceController = TextEditingController(
+      text: walk?.distanceKm.toString() ?? '0',
+    );
+    _durationController = TextEditingController(
+      text: walk?.durationMinutes?.toString() ?? '0',
+    );
+    _locationController = TextEditingController(text: walk?.location ?? '');
+    _noteController = TextEditingController(text: walk?.note ?? '');
+    if (walk != null) {
+      _date = DateUtils.dateOnly(walk.date);
+    }
+  }
 
   @override
   void dispose() {
@@ -53,7 +72,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
     Navigator.pop(
       context,
       WalkEntry(
-        id: '${now.microsecondsSinceEpoch}',
+        id: widget.walk?.id ?? '${now.microsecondsSinceEpoch}',
         date: DateTime(_date.year, _date.month, _date.day),
         distanceKm: double.parse(_distanceController.text.trim()),
         durationMinutes: int.parse(_durationController.text.trim()),
@@ -67,7 +86,9 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Walk')),
+      appBar: AppBar(
+        title: Text(widget.walk == null ? 'Add Walk' : 'Edit Walk'),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -78,13 +99,17 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   children: [
                     Text(
-                      'Capture your walk',
+                      widget.walk == null
+                          ? 'Capture your walk'
+                          : 'Update your walk',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Add the distance and time you spent moving.',
+                      widget.walk == null
+                          ? 'Add the distance and time you spent moving.'
+                          : 'Update the details of your saved walk.',
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: colors.onSurfaceVariant),
                     ),
@@ -191,7 +216,9 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                   child: FilledButton.icon(
                     onPressed: _saveWalk,
                     icon: const Icon(Icons.check_rounded),
-                    label: const Text('Save walk'),
+                    label: Text(
+                      widget.walk == null ? 'Save walk' : 'Save changes',
+                    ),
                   ),
                 ),
               ),

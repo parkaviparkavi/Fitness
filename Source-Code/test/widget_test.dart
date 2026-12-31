@@ -185,6 +185,70 @@ void main() {
     expect(savedEntries, isEmpty);
   });
 
+  testWidgets('edits a saved walk and persists the same entry', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'walk_entries': jsonEncode([
+        {
+          'id': 'walk-to-edit',
+          'date': today.toIso8601String().substring(0, 10),
+          'distanceKm': 2.5,
+          'durationMinutes': 30,
+          'location': 'Old trail',
+          'note': 'Morning walk',
+        },
+      ]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit walk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Walk'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('walk-distance')))
+          .controller
+          ?.text,
+      '2.5',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('walk-duration')))
+          .controller
+          ?.text,
+      '30',
+    );
+    await tester.enterText(find.byKey(const ValueKey('walk-distance')), '4.2');
+    await tester.enterText(find.byKey(const ValueKey('walk-duration')), '45');
+    await tester.enterText(
+      find.byKey(const ValueKey('walk-location')),
+      'Riverside Park',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('walk-note')),
+      'Updated route',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Walk updated on this phone.'), findsOneWidget);
+    expect(find.text('2.5 km'), findsNothing);
+    expect(find.text('4.2 km'), findsOneWidget);
+
+    final preferences = await SharedPreferences.getInstance();
+    final savedEntries =
+        jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;
+    expect(savedEntries, hasLength(1));
+    expect(savedEntries.single['id'], 'walk-to-edit');
+    expect(savedEntries.single['distanceKm'], 4.2);
+    expect(savedEntries.single['durationMinutes'], 45);
+    expect(savedEntries.single['location'], 'Riverside Park');
+    expect(savedEntries.single['note'], 'Updated route');
+  });
+
   testWidgets('requires positive distance and duration', (tester) async {
     await _launchApp(tester);
     await tester.tap(find.text('Log a walk'));
