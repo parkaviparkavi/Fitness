@@ -32,7 +32,8 @@ void main() {
 
     expect(find.text('Set your weekly target'), findsOneWidget);
     expect(
-      tester.widget<TextFormField>(find.byKey(const ValueKey('weekly-target')))
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('weekly-target')))
           .controller
           ?.text,
       isEmpty,
@@ -63,6 +64,22 @@ void main() {
     expect(find.text('Your week in motion'), findsOneWidget);
     expect(find.text('WEEKLY DISTANCE'), findsOneWidget);
     expect(find.text('of 25 km'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-distance-total')))
+          .data,
+      '0 km',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-duration-total')))
+          .data,
+      '0 min',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('week-walk-count'))).data,
+      '0',
+    );
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('History'), findsOneWidget);
     expect(find.text('Setting'), findsOneWidget);
@@ -170,19 +187,41 @@ void main() {
     final lastMonday = thisMonday.subtract(const Duration(days: 7));
     SharedPreferences.setMockInitialValues({
       'walk_entries': jsonEncode([
-        _walkJson('last-monday', lastMonday, 1),
-        _walkJson('last-sunday', lastMonday.add(const Duration(days: 6)), 2),
-        _walkJson('this-monday', thisMonday, 3),
+        _walkJson('last-monday', lastMonday, 1, durationMinutes: 100),
+        _walkJson(
+          'last-sunday',
+          lastMonday.add(const Duration(days: 6)),
+          2,
+          durationMinutes: 80,
+        ),
+        _walkJson('this-monday', thisMonday, 3, durationMinutes: 30),
+        _walkJson('this-monday-newer', thisMonday, 4, durationMinutes: 45),
       ]),
     });
 
     await _launchApp(tester);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-distance-total')))
+          .data,
+      '7 km',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('week-duration-total')))
+          .data,
+      '1h 15m',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('week-walk-count'))).data,
+      '2',
+    );
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('This week ·'), findsOneWidget);
     expect(find.textContaining('Last week ·'), findsOneWidget);
-    expect(find.text('3 walks recorded on this device'), findsOneWidget);
+    expect(find.text('4 walks recorded on this device'), findsOneWidget);
     expect(
       tester.getTopLeft(find.textContaining('This week ·')).dy,
       lessThan(tester.getTopLeft(find.text('3 km')).dy),
@@ -433,11 +472,16 @@ Future<void> _launchApp(WidgetTester tester) async {
   }
 }
 
-Map<String, Object?> _walkJson(String id, DateTime date, int distanceKm) => {
+Map<String, Object?> _walkJson(
+  String id,
+  DateTime date,
+  int distanceKm, {
+  int? durationMinutes,
+}) => {
   'id': id,
   'date': date.toIso8601String().substring(0, 10),
   'distanceKm': distanceKm,
-  'durationMinutes': null,
+  'durationMinutes': durationMinutes,
   'location': '',
   'note': '',
 };

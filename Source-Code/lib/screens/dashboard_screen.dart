@@ -72,6 +72,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double get _thisWeekDistance =>
       _thisWeekEntries.fold<double>(0, (sum, entry) => sum + entry.distanceKm);
 
+  int get _thisWeekDuration => _thisWeekEntries.fold<int>(
+    0,
+    (sum, entry) => sum + (entry.durationMinutes ?? 0),
+  );
+
   void _showInitialTargetDialog() {
     _initialTargetDialogShowing = true;
     showDialog<void>(
@@ -311,6 +316,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 22),
         _buildGoalCard(colors),
         const SizedBox(height: 18),
+        _buildWeekStats(colors),
+        const SizedBox(height: 18),
         _buildWeekChart(colors),
         const SizedBox(height: 24),
         _sectionTitle(
@@ -524,6 +531,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildWeekStats(ColorScheme colors) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+        child: Row(
+          children: [
+            _weekStat(
+              colors,
+              'DISTANCE',
+              '${_formatDistance(_thisWeekDistance)} km',
+              'week-distance-total',
+            ),
+            const SizedBox(
+              height: 46,
+              child: VerticalDivider(width: 1, thickness: 1),
+            ),
+            _weekStat(
+              colors,
+              'DURATION',
+              _formatDuration(_thisWeekDuration),
+              'week-duration-total',
+            ),
+            const SizedBox(
+              height: 46,
+              child: VerticalDivider(width: 1, thickness: 1),
+            ),
+            _weekStat(
+              colors,
+              'WALKS',
+              '${_thisWeekEntries.length}',
+              'week-walk-count',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _weekStat(
+    ColorScheme colors,
+    String label,
+    String value,
+    String key,
+  ) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            key: ValueKey(key),
+            maxLines: 1,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -962,6 +1039,14 @@ String _formatDistance(double distance) {
   return distance == distance.roundToDouble()
       ? distance.toStringAsFixed(0)
       : distance.toStringAsFixed(1);
+}
+
+String _formatDuration(int minutes) {
+  final hours = minutes ~/ 60;
+  final remainingMinutes = minutes % 60;
+  if (hours == 0) return '$remainingMinutes min';
+  if (remainingMinutes == 0) return '${hours}h';
+  return '${hours}h ${remainingMinutes}m';
 }
 
 String _weekdayInitial(int weekday) =>
