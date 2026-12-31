@@ -25,6 +25,7 @@ class WalkStore {
   static const _entriesKey = 'walk_entries';
   static const _targetKey = 'weekly_target_km';
   static const _distanceUnitKey = 'distance_unit';
+  static const _darkModeKey = 'dark_mode';
   static const defaultWeeklyTargetKm = 25.0;
 
   Future<WalkData> load() async {
@@ -75,6 +76,19 @@ class WalkStore {
     );
     if (!saved) {
       throw StateError('Distance unit could not be saved on this device.');
+    }
+  }
+
+  Future<bool> loadDarkMode() async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getBool(_darkModeKey) ?? false;
+  }
+
+  Future<void> saveDarkMode(bool isDarkMode) async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setBool(_darkModeKey, isDarkMode);
+    if (!saved) {
+      throw StateError('Appearance setting could not be saved on this device.');
     }
   }
 }

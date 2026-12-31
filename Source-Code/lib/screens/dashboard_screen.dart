@@ -7,9 +7,16 @@ import '../services/walk_store.dart';
 import 'add_walk_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.store = const WalkStore()});
+  const DashboardScreen({
+    super.key,
+    this.store = const WalkStore(),
+    required this.isDarkMode,
+    required this.onThemeModeChanged,
+  });
 
   final WalkStore store;
+  final bool isDarkMode;
+  final Future<void> Function(bool isDarkMode) onThemeModeChanged;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -21,6 +28,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   DistanceUnit _distanceUnit = DistanceUnit.kilometers;
   bool _isLoading = true;
   bool _isSavingDistanceUnit = false;
+  bool _isSavingThemeMode = false;
   int _selectedTab = 0;
   Object? _loadError;
   bool _initialTargetDialogShowing = false;
@@ -196,6 +204,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _showStorageError(error);
     } finally {
       if (mounted) setState(() => _isSavingDistanceUnit = false);
+    }
+  }
+
+  Future<void> _changeThemeMode(bool? isDarkMode) async {
+    if (isDarkMode == null ||
+        isDarkMode == widget.isDarkMode ||
+        _isSavingThemeMode) {
+      return;
+    }
+
+    setState(() => _isSavingThemeMode = true);
+    try {
+      await widget.onThemeModeChanged(isDarkMode);
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
+    } finally {
+      if (mounted) setState(() => _isSavingThemeMode = false);
     }
   }
 
@@ -772,6 +798,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onPressed: _changeTarget,
               icon: const Icon(Icons.edit_outlined, size: 18),
               label: const Text('Change'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            leading: CircleAvatar(
+              backgroundColor: colors.primaryContainer,
+              child: Icon(
+                widget.isDarkMode
+                    ? Icons.dark_mode_rounded
+                    : Icons.light_mode_rounded,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            title: const Text('Appearance'),
+            subtitle: const Text('Choose light or dark mode'),
+            trailing: DropdownButton<bool>(
+              key: const ValueKey('theme-mode-selector'),
+              value: widget.isDarkMode,
+              onChanged: _isSavingThemeMode ? null : _changeThemeMode,
+              items: const [
+                DropdownMenuItem(value: false, child: Text('Light')),
+                DropdownMenuItem(value: true, child: Text('Dark')),
+              ],
             ),
           ),
         ),

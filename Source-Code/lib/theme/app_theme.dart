@@ -5,6 +5,10 @@ abstract final class AppTheme {
   static const background = Color(0xFFF7FBF8);
   static const onSurface = Color(0xFF17241C);
   static const onSurfaceVariant = Color(0xFF526157);
+  static const darkBackground = Color(0xFF101713);
+  static const darkSurface = Color(0xFF1B241E);
+  static const darkOnSurface = Color(0xFFE4ECE5);
+  static const darkOnSurfaceVariant = Color(0xFFB2C0B5);
 
   static const textTheme = TextTheme(
     displayLarge: TextStyle(fontSize: 60, fontWeight: FontWeight.w700),
@@ -67,6 +71,73 @@ abstract final class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: seed, width: 2),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 52),
+          textStyle: textTheme.labelLarge,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+    );
+  }
+
+  static ThemeData get dark {
+    const darkPrimary = Color(0xFF83D6A0);
+    const darkOnPrimary = Color(0xFF0C2818);
+    const darkPrimaryContainer = Color(0xFF234C35);
+    const darkOnPrimaryContainer = Color(0xFFC7EED1);
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: darkPrimary,
+          onPrimary: darkOnPrimary,
+          primaryContainer: darkPrimaryContainer,
+          onPrimaryContainer: darkOnPrimaryContainer,
+          surface: darkSurface,
+          onSurface: darkOnSurface,
+          onSurfaceVariant: darkOnSurfaceVariant,
+          tertiary: const Color(0xFF9AD5AA),
+          tertiaryContainer: const Color(0xFF306842),
+        );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: darkBackground,
+      textTheme: textTheme,
+      cardTheme: const CardThemeData(
+        color: darkSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: darkBackground,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF39473D)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: darkPrimary, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

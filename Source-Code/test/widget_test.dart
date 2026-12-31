@@ -94,6 +94,55 @@ void main() {
     expect(theme.textTheme.headlineSmall?.fontSize, 26);
   });
 
+  testWidgets('switches and remembers light and dark appearance', (
+    tester,
+  ) async {
+    await _launchApp(tester);
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Settings'))).brightness,
+      Brightness.light,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('theme-mode-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark').last);
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Settings'))).brightness,
+      Brightness.dark,
+    );
+    expect(
+      Theme.of(tester.element(find.text('Settings'))).scaffoldBackgroundColor,
+      AppTheme.darkBackground,
+    );
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('dark_mode'), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const WalkingDistanceLogApp());
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Settings'))).brightness,
+      Brightness.dark,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('theme-mode-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Light').last);
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Settings'))).brightness,
+      Brightness.light,
+    );
+    expect(preferences.getBool('dark_mode'), isFalse);
+  });
+
   testWidgets('shows a friendly message when history is empty', (tester) async {
     await _launchApp(tester);
     await tester.tap(find.text('History'));
