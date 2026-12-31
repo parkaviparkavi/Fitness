@@ -587,10 +587,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             title: const Text('Weekly distance target'),
             subtitle: Text('${_formatDistance(_weeklyTargetKm)} km per week'),
-            trailing: IconButton(
-              tooltip: 'Change weekly target',
+            trailing: TextButton.icon(
               onPressed: _changeTarget,
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Change'),
             ),
           ),
         ),

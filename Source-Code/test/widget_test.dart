@@ -368,7 +368,8 @@ void main() {
     await tester.tap(find.text('Setting'));
     await tester.pumpAndSettle();
     expect(find.text('Private by design'), findsOneWidget);
-    await tester.tap(find.byTooltip('Change weekly target'));
+    expect(find.text('25 km per week'), findsOneWidget);
+    await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('weekly-target')), '30');
     await tester.tap(find.text('Save target'));
@@ -379,6 +380,11 @@ void main() {
     expect(find.text('of 30 km'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getDouble('weekly_target_km'), 30);
+
+    await _launchApp(tester);
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    expect(find.text('30 km per week'), findsOneWidget);
   });
 }
 
