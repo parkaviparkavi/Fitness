@@ -41,6 +41,18 @@ void main() {
     expect(theme.textTheme.headlineSmall?.fontSize, 26);
   });
 
+  testWidgets('shows a friendly message when history is empty', (tester) async {
+    await _launchApp(tester);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Every great walk starts with one step.'), findsOneWidget);
+    expect(
+      find.text('Log your first walk to start building your weekly progress.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('records a walk locally and updates weekly distance', (
     tester,
   ) async {
@@ -178,7 +190,7 @@ void main() {
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your first walk starts here'), findsOneWidget);
+    expect(find.text('Every great walk starts with one step.'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
     final savedEntries =
         jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;

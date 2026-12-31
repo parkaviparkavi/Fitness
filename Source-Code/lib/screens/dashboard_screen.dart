@@ -803,13 +803,13 @@ class _EmptyWalksCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Your first walk starts here',
+              'Every great walk starts with one step.',
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 5),
             Text(
-              'Add a distance whenever you finish a walk.',
+              'Log your first walk to start building your weekly progress.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: colors.onSurfaceVariant),
