@@ -155,6 +155,36 @@ void main() {
     );
   });
 
+  testWidgets('deletes a walk only after confirmation', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'walk_entries': jsonEncode([_walkJson('walk-to-remove', today, 2)]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 km'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove walk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove this walk?'), findsOneWidget);
+    await tester.tap(find.text('Keep walk'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 km'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove walk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your first walk starts here'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    final savedEntries =
+        jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;
+    expect(savedEntries, isEmpty);
+  });
+
   testWidgets('requires positive distance and duration', (tester) async {
     await _launchApp(tester);
     await tester.tap(find.text('Log a walk'));
