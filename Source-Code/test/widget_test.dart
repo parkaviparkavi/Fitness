@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:walking_distance_log/app.dart';
+import 'package:walking_distance_log/models/walk_entry.dart';
 import 'package:walking_distance_log/theme/app_theme.dart';
 
 void main() {
@@ -47,7 +48,18 @@ void main() {
 
     await tester.tap(find.text('Log a walk'));
     await tester.pumpAndSettle();
+    expect(find.text('Add Walk'), findsOneWidget);
+    expect(find.text('Date'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('walk-distance')), '3.5');
+    await tester.enterText(find.byKey(const ValueKey('walk-duration')), '42');
+    await tester.enterText(
+      find.byKey(const ValueKey('walk-location')),
+      'Riverside Park',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('walk-note')),
+      'Park loop',
+    );
     await tester.tap(find.text('Save walk'));
     await tester.pumpAndSettle();
 
@@ -58,10 +70,16 @@ void main() {
         jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;
     expect(savedEntries, hasLength(1));
     expect(savedEntries.single['distanceKm'], 3.5);
+    expect(savedEntries.single['durationMinutes'], 42);
+    expect(savedEntries.single['location'], 'Riverside Park');
+    expect(savedEntries.single['note'], 'Park loop');
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('3.5 km'), findsOneWidget);
+    expect(find.textContaining('42 min'), findsOneWidget);
+    expect(find.textContaining('Riverside Park'), findsOneWidget);
+    expect(find.textContaining('Park loop'), findsOneWidget);
 
     await tester.pumpWidget(const WalkingDistanceLogApp());
     await tester.pump(const Duration(milliseconds: 1500));
@@ -69,6 +87,19 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('3.5 km'), findsOneWidget);
+  });
+
+  test('reads older walk records without a duration', () {
+    final entry = WalkEntry.fromJson({
+      'id': 'legacy',
+      'date': '2026-12-30',
+      'distanceKm': 2.4,
+      'note': '',
+    });
+
+    expect(entry.distanceKm, 2.4);
+    expect(entry.durationMinutes, isNull);
+    expect(entry.location, isEmpty);
   });
 
   testWidgets('saves an updated weekly distance target', (tester) async {

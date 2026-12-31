@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/walk_entry.dart';
 import '../services/walk_store.dart';
+import 'add_walk_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.store = const WalkStore()});
@@ -64,9 +65,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _thisWeekEntries.fold<double>(0, (sum, entry) => sum + entry.distanceKm);
 
   Future<void> _addWalk() async {
-    final entry = await showDialog<WalkEntry>(
-      context: context,
-      builder: (context) => const _WalkEntryDialog(),
+    final entry = await Navigator.push<WalkEntry>(
+      context,
+      MaterialPageRoute(builder: (context) => const AddWalkScreen()),
     );
     if (entry == null || !mounted) return;
 
@@ -596,117 +597,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _WalkEntryDialog extends StatefulWidget {
-  const _WalkEntryDialog();
-
-  @override
-  State<_WalkEntryDialog> createState() => _WalkEntryDialogState();
-}
-
-class _WalkEntryDialogState extends State<_WalkEntryDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _distanceController = TextEditingController();
-  final _noteController = TextEditingController();
-  DateTime _date = DateTime.now();
-
-  @override
-  void dispose() {
-    _distanceController.dispose();
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-    );
-    if (selected != null) setState(() => _date = selected);
-  }
-
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    final distance = double.parse(_distanceController.text.trim());
-    final now = DateTime.now();
-    Navigator.pop(
-      context,
-      WalkEntry(
-        id: '${now.microsecondsSinceEpoch}',
-        date: DateTime(_date.year, _date.month, _date.day),
-        distanceKm: distance,
-        note: _noteController.text.trim(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Log a walk'),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                key: const ValueKey('walk-distance'),
-                controller: _distanceController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Distance',
-                  suffixText: 'km',
-                  hintText: 'e.g. 3.5',
-                ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                ],
-                validator: (value) {
-                  final distance = double.tryParse(value?.trim() ?? '');
-                  if (distance == null || !distance.isFinite || distance <= 0) {
-                    return 'Enter a distance greater than zero';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text(_longDate(_date)),
-              ),
-              const SizedBox(height: 4),
-              TextFormField(
-                key: const ValueKey('walk-note'),
-                controller: _noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'Park loop, evening stroll...',
-                ),
-                textCapitalization: TextCapitalization.sentences,
-                maxLength: 60,
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(onPressed: _save, child: const Text('Save walk')),
-      ],
-    );
-  }
-}
-
 class _TargetDialog extends StatefulWidget {
   const _TargetDialog({required this.currentTargetKm});
 
@@ -807,9 +697,12 @@ class _WalkTile extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(
-          entry.note.isEmpty
-              ? _longDate(entry.date)
-              : '${_longDate(entry.date)} · ${entry.note}',
+          [
+            _longDate(entry.date),
+            if (entry.durationMinutes != null) '${entry.durationMinutes} min',
+            if (entry.location.isNotEmpty) entry.location,
+            if (entry.note.isNotEmpty) entry.note,
+          ].join(' · '),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
