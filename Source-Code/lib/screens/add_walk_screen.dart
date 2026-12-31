@@ -12,8 +12,8 @@ class AddWalkScreen extends StatefulWidget {
 
 class _AddWalkScreenState extends State<AddWalkScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _distanceController = TextEditingController();
-  final _durationController = TextEditingController();
+  final _distanceController = TextEditingController(text: '0');
+  final _durationController = TextEditingController(text: '0');
   final _locationController = TextEditingController();
   final _noteController = TextEditingController();
   DateTime _date = DateUtils.dateOnly(DateTime.now());
@@ -113,7 +113,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                       controller: _distanceController,
                       autofocus: true,
                       decoration: const InputDecoration(
-                        labelText: 'Distance',
+                        labelText: 'Distance (required)',
                         hintText: 'e.g. 3.5',
                         suffixText: 'km',
                         prefixIcon: Icon(Icons.route_outlined),
@@ -129,7 +129,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                         if (distance == null ||
                             !distance.isFinite ||
                             distance <= 0) {
-                          return 'Enter a distance greater than zero';
+                          return 'Enter a distance greater than 0 km.';
                         }
                         return null;
                       },
@@ -139,7 +139,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                       key: const ValueKey('walk-duration'),
                       controller: _durationController,
                       decoration: const InputDecoration(
-                        labelText: 'Duration',
+                        labelText: 'Duration (required)',
                         hintText: 'e.g. 35',
                         suffixText: 'min',
                         prefixIcon: Icon(Icons.timer_outlined),
@@ -151,7 +151,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                       validator: (value) {
                         final duration = int.tryParse(value?.trim() ?? '');
                         if (duration == null || duration < 1) {
-                          return 'Enter a duration of at least 1 minute';
+                          return 'Enter a duration greater than 0 minutes.';
                         }
                         return null;
                       },

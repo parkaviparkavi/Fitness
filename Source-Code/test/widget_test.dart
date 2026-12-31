@@ -89,6 +89,47 @@ void main() {
     expect(find.text('3.5 km'), findsOneWidget);
   });
 
+  testWidgets('requires positive distance and duration', (tester) async {
+    await _launchApp(tester);
+    await tester.tap(find.text('Log a walk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Distance (required)'), findsOneWidget);
+    expect(find.text('Duration (required)'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('walk-distance')))
+          .controller
+          ?.text,
+      '0',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('walk-duration')))
+          .controller
+          ?.text,
+      '0',
+    );
+    await tester.tap(find.text('Save walk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a distance greater than 0 km.'), findsOneWidget);
+    expect(
+      find.text('Enter a duration greater than 0 minutes.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(const ValueKey('walk-distance')), '');
+    await tester.enterText(find.byKey(const ValueKey('walk-duration')), '');
+    await tester.tap(find.text('Save walk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a distance greater than 0 km.'), findsOneWidget);
+    expect(
+      find.text('Enter a duration greater than 0 minutes.'),
+      findsOneWidget,
+    );
+    expect(find.text('Add Walk'), findsOneWidget);
+  });
+
   testWidgets('defaults to today and blocks navigation to future dates', (
     tester,
   ) async {
