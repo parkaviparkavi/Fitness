@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../models/distance_unit.dart';
 import '../models/walk_entry.dart';
 import '../services/walk_store.dart';
 import 'add_walk_screen.dart';
@@ -17,7 +18,9 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   List<WalkEntry> _entries = [];
   double _weeklyTargetKm = WalkStore.defaultWeeklyTargetKm;
+  DistanceUnit _distanceUnit = DistanceUnit.kilometers;
   bool _isLoading = true;
+  bool _isSavingDistanceUnit = false;
   int _selectedTab = 0;
   Object? _loadError;
   bool _initialTargetDialogShowing = false;
@@ -35,6 +38,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _entries = _sortEntries(data.entries);
         _weeklyTargetKm = data.weeklyTargetKm;
+        _distanceUnit = data.distanceUnit;
         _isLoading = false;
         _loadError = null;
       });
@@ -82,7 +86,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => _InitialTargetDialog(onSave: _saveInitialTarget),
+      builder: (context) => _InitialTargetDialog(
+        onSave: _saveInitialTarget,
+        distanceUnit: _distanceUnit,
+      ),
     ).whenComplete(() => _initialTargetDialogShowing = false);
   }
 
@@ -104,7 +111,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _addWalk() async {
     final entry = await Navigator.push<WalkEntry>(
       context,
-      MaterialPageRoute(builder: (context) => const AddWalkScreen()),
+      MaterialPageRoute(
+        builder: (context) => AddWalkScreen(distanceUnit: _distanceUnit),
+      ),
     );
     if (entry == null || !mounted) return;
 
@@ -125,7 +134,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _editWalk(WalkEntry entry) async {
     final updatedEntry = await Navigator.push<WalkEntry>(
       context,
-      MaterialPageRoute(builder: (context) => AddWalkScreen(walk: entry)),
+      MaterialPageRoute(
+        builder: (context) =>
+            AddWalkScreen(walk: entry, distanceUnit: _distanceUnit),
+      ),
     );
     if (updatedEntry == null || !mounted) return;
 
@@ -150,7 +162,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _changeTarget() async {
     final targetKm = await showDialog<double>(
       context: context,
-      builder: (context) => _TargetDialog(currentTargetKm: _weeklyTargetKm),
+      builder: (context) => _TargetDialog(
+        currentTargetKm: _weeklyTargetKm,
+        distanceUnit: _distanceUnit,
+      ),
     );
     if (targetKm == null || !mounted) return;
 
@@ -161,6 +176,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (error) {
       if (!mounted) return;
       _showStorageError(error);
+    }
+  }
+
+  Future<void> _changeDistanceUnit(DistanceUnit? distanceUnit) async {
+    if (distanceUnit == null ||
+        distanceUnit == _distanceUnit ||
+        _isSavingDistanceUnit) {
+      return;
+    }
+
+    setState(() => _isSavingDistanceUnit = true);
+    try {
+      await widget.store.saveDistanceUnit(distanceUnit);
+      if (!mounted) return;
+      setState(() => _distanceUnit = distanceUnit);
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
+    } finally {
+      if (mounted) setState(() => _isSavingDistanceUnit = false);
     }
   }
 
@@ -333,6 +368,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             (entry) => _WalkTile(
               entry: entry,
               colors: colors,
+              distanceUnit: _distanceUnit,
               onEdit: () => _editWalk(entry),
               onDelete: () => _deleteWalk(entry),
             ),
@@ -395,7 +431,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  _formatDistance(_thisWeekDistance),
+                  _distanceUnit.formatDistance(_thisWeekDistance),
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
                     color: colors.onPrimary,
                     fontWeight: FontWeight.w800,
@@ -405,7 +441,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Padding(
                   padding: const EdgeInsets.only(left: 8, bottom: 4),
                   child: Text(
-                    'of ${_formatDistance(_weeklyTargetKm)} km',
+                    'of ${_distanceUnit.formatDistance(_weeklyTargetKm)} '
+                    '${_distanceUnit.abbreviation}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: colors.onPrimary.withValues(alpha: 0.82),
                       fontWeight: FontWeight.w600,
@@ -442,7 +479,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${_formatDistance(remaining)} km remaining',
+                    '${_distanceUnit.formatDistance(remaining)} '
+                    '${_distanceUnit.abbreviation} remaining',
                     textAlign: TextAlign.end,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colors.onPrimary,
@@ -509,7 +547,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 2),
             Text(
               '${_shortDate(start)} – '
-              '${_shortDate(start.add(const Duration(days: 6)))} · km',
+              '${_shortDate(start.add(const Duration(days: 6)))} · '
+              '${_distanceUnit.abbreviation}',
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: colors.onSurfaceVariant),
             ),
@@ -529,7 +568,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       children: [
                         Text(
-                          _formatDistance(amount),
+                          _distanceUnit.formatDistance(amount),
                           key: ValueKey('daily-distance-${day.weekday}'),
                           maxLines: 1,
                           style: Theme.of(context).textTheme.labelSmall
@@ -590,7 +629,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _weekStat(
               colors,
               'DISTANCE',
-              '${_formatDistance(_thisWeekDistance)} km',
+              '${_distanceUnit.formatDistance(_thisWeekDistance)} '
+                  '${_distanceUnit.abbreviation}',
               'week-distance-total',
             ),
             const SizedBox(
@@ -687,6 +727,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         (entry) => _WalkTile(
                           entry: entry,
                           colors: colors,
+                          distanceUnit: _distanceUnit,
                           onEdit: () => _editWalk(entry),
                           onDelete: () => _deleteWalk(entry),
                         ),
@@ -723,11 +764,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Icon(Icons.flag_rounded, color: colors.onPrimaryContainer),
             ),
             title: const Text('Weekly distance target'),
-            subtitle: Text('${_formatDistance(_weeklyTargetKm)} km per week'),
+            subtitle: Text(
+              '${_distanceUnit.formatDistance(_weeklyTargetKm)} '
+              '${_distanceUnit.abbreviation} per week',
+            ),
             trailing: TextButton.icon(
               onPressed: _changeTarget,
               icon: const Icon(Icons.edit_outlined, size: 18),
               label: const Text('Change'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            leading: CircleAvatar(
+              backgroundColor: colors.primaryContainer,
+              child: Icon(
+                Icons.straighten_rounded,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            title: const Text('Distance unit'),
+            subtitle: const Text('Applies to all distance values'),
+            trailing: DropdownButton<DistanceUnit>(
+              key: const ValueKey('distance-unit-selector'),
+              value: _distanceUnit,
+              onChanged: _isSavingDistanceUnit ? null : _changeDistanceUnit,
+              items: DistanceUnit.values
+                  .map(
+                    (unit) =>
+                        DropdownMenuItem(value: unit, child: Text(unit.label)),
+                  )
+                  .toList(),
             ),
           ),
         ),
@@ -788,9 +858,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 class _InitialTargetDialog extends StatefulWidget {
-  const _InitialTargetDialog({required this.onSave});
+  const _InitialTargetDialog({
+    required this.onSave,
+    required this.distanceUnit,
+  });
 
   final Future<void> Function(double targetKm) onSave;
+  final DistanceUnit distanceUnit;
 
   @override
   State<_InitialTargetDialog> createState() => _InitialTargetDialogState();
@@ -816,7 +890,9 @@ class _InitialTargetDialogState extends State<_InitialTargetDialog> {
     });
 
     try {
-      await widget.onSave(double.parse(_controller.text.trim()));
+      await widget.onSave(
+        widget.distanceUnit.toKilometers(double.parse(_controller.text.trim())),
+      );
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
@@ -849,10 +925,10 @@ class _InitialTargetDialogState extends State<_InitialTargetDialog> {
                 key: const ValueKey('weekly-target'),
                 controller: _controller,
                 autofocus: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Weekly target',
                   hintText: 'e.g. 25',
-                  suffixText: 'km',
+                  suffixText: '${widget.distanceUnit.abbreviation} per week',
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -891,9 +967,13 @@ class _InitialTargetDialogState extends State<_InitialTargetDialog> {
 }
 
 class _TargetDialog extends StatefulWidget {
-  const _TargetDialog({required this.currentTargetKm});
+  const _TargetDialog({
+    required this.currentTargetKm,
+    required this.distanceUnit,
+  });
 
   final double currentTargetKm;
+  final DistanceUnit distanceUnit;
 
   @override
   State<_TargetDialog> createState() => _TargetDialogState();
@@ -902,13 +982,15 @@ class _TargetDialog extends StatefulWidget {
 class _TargetDialogState extends State<_TargetDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
+  late final String _initialTargetText;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(
-      text: _formatDistance(widget.currentTargetKm),
+    _initialTargetText = widget.distanceUnit.formatDistance(
+      widget.currentTargetKm,
     );
+    _controller = TextEditingController(text: _initialTargetText);
   }
 
   @override
@@ -919,7 +1001,14 @@ class _TargetDialogState extends State<_TargetDialog> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.pop(context, double.parse(_controller.text.trim()));
+    Navigator.pop(
+      context,
+      _controller.text.trim() == _initialTargetText
+          ? widget.currentTargetKm
+          : widget.distanceUnit.toKilometers(
+              double.parse(_controller.text.trim()),
+            ),
+    );
   }
 
   @override
@@ -932,9 +1021,9 @@ class _TargetDialogState extends State<_TargetDialog> {
           key: const ValueKey('weekly-target'),
           controller: _controller,
           autofocus: true,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Target',
-            suffixText: 'km per week',
+            suffixText: '${widget.distanceUnit.abbreviation} per week',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
@@ -964,12 +1053,14 @@ class _WalkTile extends StatelessWidget {
   const _WalkTile({
     required this.entry,
     required this.colors,
+    required this.distanceUnit,
     required this.onEdit,
     required this.onDelete,
   });
 
   final WalkEntry entry;
   final ColorScheme colors;
+  final DistanceUnit distanceUnit;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -987,7 +1078,8 @@ class _WalkTile extends StatelessWidget {
           ),
         ),
         title: Text(
-          '${_formatDistance(entry.distanceKm)} km',
+          '${distanceUnit.formatDistance(entry.distanceKm)} '
+          '${distanceUnit.abbreviation}',
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
@@ -1070,12 +1162,6 @@ bool _sameDay(DateTime first, DateTime second) =>
     first.year == second.year &&
     first.month == second.month &&
     first.day == second.day;
-
-String _formatDistance(double distance) {
-  return distance == distance.roundToDouble()
-      ? distance.toStringAsFixed(0)
-      : distance.toStringAsFixed(1);
-}
 
 String _formatDuration(int minutes) {
   final hours = minutes ~/ 60;

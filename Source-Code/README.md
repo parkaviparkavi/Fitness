@@ -8,6 +8,8 @@ and the target locally on the device using shared preferences.
 The overview shows this week's total distance, moving duration, walk count, goal
 percentage and remaining distance, a congratulations message when the target is
 met, a daily distance bar chart, and recent walks.
+Choose kilometers or miles in Settings; distances are converted for display and
+walks and weekly targets remain stored in kilometers on the device.
 History groups all saved walks into Monday-to-Sunday weeks,
 newest first. The Add Walk screen records date, distance, duration, optional
 location, and a note; saved walks can be edited or removed from the complete

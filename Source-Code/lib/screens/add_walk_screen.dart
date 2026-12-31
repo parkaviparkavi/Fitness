@@ -1,12 +1,18 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/distance_unit.dart';
 import '../models/walk_entry.dart';
 
 class AddWalkScreen extends StatefulWidget {
-  const AddWalkScreen({super.key, this.walk});
+  const AddWalkScreen({
+    super.key,
+    this.walk,
+    this.distanceUnit = DistanceUnit.kilometers,
+  });
 
   final WalkEntry? walk;
+  final DistanceUnit distanceUnit;
 
   @override
   State<AddWalkScreen> createState() => _AddWalkScreenState();
@@ -15,6 +21,7 @@ class AddWalkScreen extends StatefulWidget {
 class _AddWalkScreenState extends State<AddWalkScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _distanceController;
+  late final String _initialDistanceText;
   late final TextEditingController _durationController;
   late final TextEditingController _locationController;
   late final TextEditingController _noteController;
@@ -24,9 +31,10 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
   void initState() {
     super.initState();
     final walk = widget.walk;
-    _distanceController = TextEditingController(
-      text: walk?.distanceKm.toString() ?? '0',
-    );
+    _initialDistanceText = walk == null
+        ? '0'
+        : widget.distanceUnit.formatDistance(walk.distanceKm);
+    _distanceController = TextEditingController(text: _initialDistanceText);
     _durationController = TextEditingController(
       text: walk?.durationMinutes?.toString() ?? '0',
     );
@@ -69,12 +77,18 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
     }
 
     final now = DateTime.now();
+    final enteredDistance = double.parse(_distanceController.text.trim());
+    final distanceKm =
+        widget.walk != null &&
+            _distanceController.text.trim() == _initialDistanceText
+        ? widget.walk!.distanceKm
+        : widget.distanceUnit.toKilometers(enteredDistance);
     Navigator.pop(
       context,
       WalkEntry(
         id: widget.walk?.id ?? '${now.microsecondsSinceEpoch}',
         date: DateTime(_date.year, _date.month, _date.day),
-        distanceKm: double.parse(_distanceController.text.trim()),
+        distanceKm: distanceKm,
         durationMinutes: int.parse(_durationController.text.trim()),
         location: _locationController.text.trim(),
         note: _noteController.text.trim(),
@@ -137,10 +151,10 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                       key: const ValueKey('walk-distance'),
                       controller: _distanceController,
                       autofocus: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Distance (required)',
                         hintText: 'e.g. 3.5',
-                        suffixText: 'km',
+                        suffixText: widget.distanceUnit.abbreviation,
                         prefixIcon: Icon(Icons.route_outlined),
                       ),
                       keyboardType: const TextInputType.numberWithOptions(
@@ -154,7 +168,8 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                         if (distance == null ||
                             !distance.isFinite ||
                             distance <= 0) {
-                          return 'Enter a distance greater than 0 km.';
+                          return 'Enter a distance greater than 0 '
+                              '${widget.distanceUnit.abbreviation}.';
                         }
                         return null;
                       },
@@ -170,9 +185,7 @@ class _AddWalkScreenState extends State<AddWalkScreen> {
                         prefixIcon: Icon(Icons.timer_outlined),
                       ),
                       keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       validator: (value) {
                         final duration = int.tryParse(value?.trim() ?? '');
                         if (duration == null || duration < 1) {

@@ -525,6 +525,129 @@ void main() {
     expect(entry.location, isEmpty);
   });
 
+  testWidgets('converts and persists miles across walk and goal screens', (
+    tester,
+  ) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 10.0,
+      'walk_entries': jsonEncode([
+        _walkJson('existing-walk', today, 5, durationMinutes: 30),
+      ]),
+    });
+
+    await _launchApp(tester);
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('distance-unit-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Miles').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('6.2 mi per week'), findsOneWidget);
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<InputDecorator>(
+            find.descendant(
+              of: find.byKey(const ValueKey('weekly-target')),
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .decoration
+          .suffixText,
+      'mi per week',
+    );
+    await tester.enterText(find.byKey(const ValueKey('weekly-target')), '10');
+    await tester.tap(find.text('Save target'));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('distance_unit'), 'miles');
+    expect(preferences.getDouble('weekly_target_km'), closeTo(16.09344, 1e-8));
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('of 10 mi'), findsOneWidget);
+    expect(find.text('6.9 mi remaining'), findsOneWidget);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('3.1 mi'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit walk'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('walk-distance')))
+          .controller
+          ?.text,
+      '3.1',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    var savedEntries =
+        jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;
+    expect(savedEntries.single['distanceKm'], 5);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log a walk'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<InputDecorator>(
+            find.descendant(
+              of: find.byKey(const ValueKey('walk-distance')),
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .decoration
+          .suffixText,
+      'mi',
+    );
+    await tester.enterText(find.byKey(const ValueKey('walk-distance')), '1.5');
+    await tester.enterText(find.byKey(const ValueKey('walk-duration')), '15');
+    tester.binding.focusManager.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save walk'));
+    await tester.pumpAndSettle();
+
+    savedEntries =
+        jsonDecode(preferences.getString('walk_entries')!) as List<dynamic>;
+    expect(savedEntries, hasLength(2));
+    final addedEntry = savedEntries.singleWhere(
+      (entry) => entry['id'] != 'existing-walk',
+    );
+    expect(addedEntry['distanceKm'], closeTo(2.414016, 1e-8));
+    expect(find.text('4.6 mi'), findsOneWidget);
+    expect(find.text('5.4 mi remaining'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(ValueKey('daily-distance-${today.weekday}')))
+          .data,
+      '4.6',
+    );
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await _launchApp(tester);
+    await tester.tap(find.text('Setting'));
+    await tester.pumpAndSettle();
+    expect(find.text('Miles'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('distance-unit-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kilometers').last);
+    await tester.pumpAndSettle();
+    expect(find.text('16.1 km per week'), findsOneWidget);
+    expect(preferences.getString('distance_unit'), 'kilometers');
+  });
+
   testWidgets('saves an updated weekly distance target', (tester) async {
     await _launchApp(tester);
 

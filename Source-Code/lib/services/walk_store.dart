@@ -2,17 +2,20 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/distance_unit.dart';
 import '../models/walk_entry.dart';
 
 class WalkData {
   const WalkData({
     required this.entries,
     required this.weeklyTargetKm,
+    required this.distanceUnit,
     required this.hasWeeklyTarget,
   });
 
   final List<WalkEntry> entries;
   final double weeklyTargetKm;
+  final DistanceUnit distanceUnit;
   final bool hasWeeklyTarget;
 }
 
@@ -21,6 +24,7 @@ class WalkStore {
 
   static const _entriesKey = 'walk_entries';
   static const _targetKey = 'weekly_target_km';
+  static const _distanceUnitKey = 'distance_unit';
   static const defaultWeeklyTargetKm = 25.0;
 
   Future<WalkData> load() async {
@@ -32,10 +36,14 @@ class WalkStore {
               .map((item) => WalkEntry.fromJson(item as Map<String, dynamic>))
               .toList();
     final savedTargetKm = preferences.getDouble(_targetKey);
+    final distanceUnit = DistanceUnit.fromStorage(
+      preferences.getString(_distanceUnitKey),
+    );
 
     return WalkData(
       entries: entries,
       weeklyTargetKm: savedTargetKm ?? defaultWeeklyTargetKm,
+      distanceUnit: distanceUnit,
       hasWeeklyTarget: savedTargetKm != null,
     );
   }
@@ -56,6 +64,17 @@ class WalkStore {
     final saved = await preferences.setDouble(_targetKey, targetKm);
     if (!saved) {
       throw StateError('Weekly target could not be saved on this device.');
+    }
+  }
+
+  Future<void> saveDistanceUnit(DistanceUnit distanceUnit) async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setString(
+      _distanceUnitKey,
+      distanceUnit.name,
+    );
+    if (!saved) {
+      throw StateError('Distance unit could not be saved on this device.');
     }
   }
 }
