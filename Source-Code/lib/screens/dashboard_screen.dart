@@ -78,7 +78,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() => _entries = updatedEntries);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Walk added to your log')));
+      ).showSnackBar(
+        const SnackBar(content: Text('Walk saved on this phone.')),
+      );
     } catch (error) {
       if (!mounted) return;
       _showStorageError(error);

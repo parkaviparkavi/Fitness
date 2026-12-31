@@ -63,6 +63,7 @@ void main() {
     await tester.tap(find.text('Save walk'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Walk saved on this phone.'), findsOneWidget);
     expect(find.text('of 25 km'), findsOneWidget);
 
     final preferences = await SharedPreferences.getInstance();
@@ -77,6 +78,8 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('3.5 km'), findsOneWidget);
+    expect(find.textContaining('42 min'), findsOneWidget);
+    expect(find.textContaining('Riverside Park'), findsOneWidget);
     expect(find.textContaining('42 min'), findsOneWidget);
     expect(find.textContaining('Riverside Park'), findsOneWidget);
     expect(find.textContaining('Park loop'), findsOneWidget);
