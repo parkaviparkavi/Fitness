@@ -6,7 +6,7 @@ app. It requires no account and stores walk entries
 and the target locally on the device using shared preferences.
 
 The overview shows this week's total distance, moving duration, walk count, goal
-percentage and remaining distance, a daily activity chart, and recent walks.
+percentage and remaining distance, a daily distance bar chart, and recent walks.
 History groups all saved walks into Monday-to-Sunday weeks,
 newest first. The Add Walk screen records date, distance, duration, optional
 location, and a note; saved walks can be edited or removed from the complete

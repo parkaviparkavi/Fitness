@@ -487,33 +487,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your week',
+              'Distance each day',
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 2),
             Text(
-              '${_shortDate(start)} – ${_shortDate(start.add(const Duration(days: 6)))}',
+              '${_shortDate(start)} – '
+              '${_shortDate(start.add(const Duration(days: 6)))} · km',
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 18),
             SizedBox(
-              height: 92,
+              height: 118,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: List<Widget>.generate(7, (index) {
                   final amount = distances[index];
-                  final isToday = _sameDay(
-                    today,
-                    start.add(Duration(days: index)),
-                  );
+                  final day = start.add(Duration(days: index));
+                  final isToday = _sameDay(today, day);
                   final heightFactor = amount == 0
                       ? 0.06
                       : (amount / largest).clamp(0.12, 1.0);
                   return Expanded(
                     child: Column(
                       children: [
+                        Text(
+                          _formatDistance(amount),
+                          key: ValueKey('daily-distance-${day.weekday}'),
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
                         Expanded(
                           child: Align(
                             alignment: Alignment.bottomCenter,
@@ -531,11 +541,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 9),
+                        const SizedBox(height: 8),
                         Text(
-                          _weekdayInitial(
-                            start.add(Duration(days: index)).weekday,
-                          ),
+                          _weekdayAbbreviation(day.weekday),
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: isToday
@@ -1062,8 +1070,8 @@ String _formatDuration(int minutes) {
   return '${hours}h ${remainingMinutes}m';
 }
 
-String _weekdayInitial(int weekday) =>
-    const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday - 1];
+String _weekdayAbbreviation(int weekday) =>
+    const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1];
 
 String _shortDate(DateTime date) =>
     '${_monthAbbreviation(date.month)} ${date.day}';

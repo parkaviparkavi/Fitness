@@ -210,6 +210,41 @@ void main() {
     );
   });
 
+  testWidgets('shows daily distances for each day of the current week', (
+    tester,
+  ) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final entries = [
+      _walkJson('today', today, 3),
+      if (today.weekday > DateTime.monday)
+        _walkJson('yesterday', today.subtract(const Duration(days: 1)), 2),
+    ];
+    SharedPreferences.setMockInitialValues({
+      'weekly_target_km': 25.0,
+      'walk_entries': jsonEncode(entries),
+    });
+
+    await _launchApp(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Distance each day'), findsOneWidget);
+    expect(find.byType(FractionallySizedBox), findsNWidgets(7));
+    for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++) {
+      final expectedDistance = weekday == today.weekday
+          ? '3'
+          : today.weekday > DateTime.monday && weekday == today.weekday - 1
+          ? '2'
+          : '0';
+      expect(
+        tester
+            .widget<Text>(find.byKey(ValueKey('daily-distance-$weekday')))
+            .data,
+        expectedDistance,
+      );
+    }
+  });
+
   testWidgets('groups Sunday through Monday into separate weeks', (
     tester,
   ) async {
