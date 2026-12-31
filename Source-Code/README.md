@@ -1,13 +1,20 @@
-# Source-Code/
+# Walking Distance Log
 
-The Flutter application lives here. All `flutter` commands run from this folder.
+Walking Distance Log is a Flutter app for manually recording walks and working
+toward a weekly distance target. It requires no account and stores walk entries
+and the target locally on the device using shared preferences.
+
+The overview shows this week's distance, goal progress, a daily activity chart,
+and recent walks. Entries can be added for a past date, include an optional note,
+and can be removed from the complete walk history.
 
 ```powershell
-cd Source-Code
 flutter pub get
 flutter run -d chrome --web-port=8080
-flutter run            # Android device / emulator
+flutter run
 flutter build apk --release
+flutter analyze
+flutter test
 ```
 
 ## Starting a new project here

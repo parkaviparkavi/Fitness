@@ -1,45 +1,785 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
-class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key, required this.onCalculate});
+import '../models/walk_entry.dart';
+import '../services/walk_store.dart';
 
-  final VoidCallback onCalculate;
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key, this.store = const WalkStore()});
+
+  final WalkStore store;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        children: [
-          Text('RainWater', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('Collection planner', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.onSurfaceVariant)),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [colors.primary, colors.tertiary]),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('READY TO PLAN?', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                const Text('Estimate your rainwater potential', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: onCalculate,
-                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary),
-                  icon: const Icon(Icons.calculate),
-                  label: const Text('Start calculation'),
-                ),
-              ],
-            ),
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  List<WalkEntry> _entries = [];
+  double _weeklyTargetKm = WalkStore.defaultWeeklyTargetKm;
+  bool _isLoading = true;
+  int _selectedTab = 0;
+  Object? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await widget.store.load();
+      if (!mounted) return;
+      setState(() {
+        _entries = _sortEntries(data.entries);
+        _weeklyTargetKm = data.weeklyTargetKm;
+        _isLoading = false;
+        _loadError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadError = error;
+      });
+    }
+  }
+
+  List<WalkEntry> _sortEntries(Iterable<WalkEntry> entries) {
+    return entries.toList()
+      ..sort((first, second) {
+        final byDate = second.day.compareTo(first.day);
+        return byDate != 0 ? byDate : second.id.compareTo(first.id);
+      });
+  }
+
+  List<WalkEntry> get _thisWeekEntries {
+    final start = _weekStart(DateTime.now());
+    final end = start.add(const Duration(days: 7));
+    return _entries.where((entry) => !entry.day.isBefore(start) && entry.day.isBefore(end)).toList();
+  }
+
+  double get _thisWeekDistance => _thisWeekEntries.fold<double>(
+        0,
+        (sum, entry) => sum + entry.distanceKm,
+      );
+
+  Future<void> _addWalk() async {
+    final entry = await showDialog<WalkEntry>(
+      context: context,
+      builder: (context) => const _WalkEntryDialog(),
+    );
+    if (entry == null || !mounted) return;
+
+    final updatedEntries = _sortEntries([entry, ..._entries]);
+    try {
+      await widget.store.saveEntries(updatedEntries);
+      if (!mounted) return;
+      setState(() => _entries = updatedEntries);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Walk added to your log')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
+    }
+  }
+
+  Future<void> _changeTarget() async {
+    final targetKm = await showDialog<double>(
+      context: context,
+      builder: (context) => _TargetDialog(currentTargetKm: _weeklyTargetKm),
+    );
+    if (targetKm == null || !mounted) return;
+
+    try {
+      await widget.store.saveWeeklyTarget(targetKm);
+      if (!mounted) return;
+      setState(() => _weeklyTargetKm = targetKm);
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
+    }
+  }
+
+  Future<void> _deleteWalk(WalkEntry entry) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove this walk?'),
+        content: const Text('This entry will be deleted from your device.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep walk'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
           ),
         ],
       ),
     );
+    if (shouldDelete != true || !mounted) return;
+
+    final updatedEntries = _entries.where((item) => item.id != entry.id).toList();
+    try {
+      await widget.store.saveEntries(updatedEntries);
+      if (!mounted) return;
+      setState(() => _entries = updatedEntries);
+    } catch (error) {
+      if (!mounted) return;
+      _showStorageError(error);
+    }
+  }
+
+  void _showStorageError(Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not save your changes: $error')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _loadError != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Your walk log could not be opened.'),
+                          const SizedBox(height: 8),
+                          Text(_loadError.toString(), textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: () {
+                              setState(() => _isLoading = true);
+                              _load();
+                            },
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : IndexedStack(
+                index: _selectedTab,
+                children: [
+                  _buildOverview(colors),
+                  _buildHistory(colors),
+                ],
+              ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedTab,
+        onDestinationSelected: (index) => setState(() => _selectedTab = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.space_dashboard_outlined),
+            selectedIcon: Icon(Icons.space_dashboard_rounded),
+            label: 'This week',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.view_list_outlined),
+            selectedIcon: Icon(Icons.view_list_rounded),
+            label: 'All walks',
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _isLoading || _loadError != null ? null : _addWalk,
+        icon: const Icon(Icons.add),
+        label: const Text('Log a walk'),
+      ),
+    );
+  }
+
+  Widget _buildOverview(ColorScheme colors) {
+    final recentEntries = _entries.take(3).toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'WALKING DISTANCE LOG',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your week in motion',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            CircleAvatar(
+              radius: 25,
+              backgroundColor: colors.primaryContainer,
+              child: Icon(Icons.directions_walk_rounded, color: colors.onPrimaryContainer),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        _buildGoalCard(colors),
+        const SizedBox(height: 18),
+        _buildWeekChart(colors),
+        const SizedBox(height: 24),
+        _sectionTitle('Recent walks', trailing: _entries.isNotEmpty
+            ? TextButton(
+                onPressed: () => setState(() => _selectedTab = 1),
+                child: const Text('See all'),
+              )
+            : null),
+        const SizedBox(height: 8),
+        if (recentEntries.isEmpty)
+          _EmptyWalksCard(colors: colors)
+        else
+          ...recentEntries.map((entry) => _WalkTile(
+                entry: entry,
+                colors: colors,
+                onDelete: () => _deleteWalk(entry),
+              )),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Icon(Icons.lock_outline_rounded, size: 16, color: colors.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Your walks stay on this device. No account needed.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGoalCard(ColorScheme colors) {
+    final progress = (_thisWeekDistance / _weeklyTargetKm).clamp(0.0, 1.0);
+    final distanceToGoal = _weeklyTargetKm - _thisWeekDistance;
+    final remaining = distanceToGoal > 0 ? distanceToGoal : 0.0;
+    return Card(
+      color: colors.primary,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'WEEKLY DISTANCE',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: colors.onPrimary.withValues(alpha: 0.78),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1,
+                        ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Change weekly target',
+                  onPressed: _changeTarget,
+                  icon: Icon(Icons.tune_rounded, color: colors.onPrimary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatDistance(_thisWeekDistance),
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, bottom: 4),
+                  child: Text(
+                    'of ${_formatDistance(_weeklyTargetKm)} km',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: colors.onPrimary.withValues(alpha: 0.82),
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 10,
+                backgroundColor: colors.onPrimary.withValues(alpha: 0.2),
+                color: colors.tertiaryContainer,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              progress >= 1
+                  ? 'Weekly target reached. Nicely done!'
+                  : '${_formatDistance(remaining)} km to reach your goal',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeekChart(ColorScheme colors) {
+    final start = _weekStart(DateTime.now());
+    final distances = List<double>.generate(7, (index) {
+      final day = start.add(Duration(days: index));
+      return _thisWeekEntries
+          .where((entry) => _sameDay(entry.day, day))
+          .fold<double>(0, (sum, entry) => sum + entry.distanceKm);
+    });
+    final largest = distances.fold<double>(
+      _weeklyTargetKm / 7,
+      (largest, amount) => largest > amount ? largest : amount,
+    );
+    final today = DateTime.now();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your week',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${_shortDate(start)} – ${_shortDate(start.add(const Duration(days: 6)))}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 92,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: List<Widget>.generate(7, (index) {
+                  final amount = distances[index];
+                  final isToday = _sameDay(today, start.add(Duration(days: index)));
+                  final heightFactor = amount == 0 ? 0.06 : (amount / largest).clamp(0.12, 1.0);
+                  return Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              heightFactor: heightFactor,
+                              child: Container(
+                                width: 14,
+                                decoration: BoxDecoration(
+                                  color: amount > 0
+                                      ? colors.primary
+                                      : colors.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 9),
+                        Text(
+                          _weekdayInitial(start.add(Duration(days: index)).weekday),
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: isToday ? colors.primary : colors.onSurfaceVariant,
+                                fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                              ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistory(ColorScheme colors) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Your walk log',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_entries.length} ${_entries.length == 1 ? 'walk' : 'walks'} recorded on this device',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _entries.isEmpty
+              ? Center(child: _EmptyWalksCard(colors: colors))
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                  children: _entries
+                      .map((entry) => _WalkTile(
+                            entry: entry,
+                            colors: colors,
+                            onDelete: () => _deleteWalk(entry),
+                          ))
+                      .toList(),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionTitle(String title, {Widget? trailing}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
+        ),
+        ?trailing,
+      ],
+    );
   }
 }
+
+class _WalkEntryDialog extends StatefulWidget {
+  const _WalkEntryDialog();
+
+  @override
+  State<_WalkEntryDialog> createState() => _WalkEntryDialogState();
+}
+
+class _WalkEntryDialogState extends State<_WalkEntryDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _distanceController = TextEditingController();
+  final _noteController = TextEditingController();
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _distanceController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (selected != null) setState(() => _date = selected);
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    final distance = double.parse(_distanceController.text.trim());
+    final now = DateTime.now();
+    Navigator.pop(
+      context,
+      WalkEntry(
+        id: '${now.microsecondsSinceEpoch}',
+        date: DateTime(_date.year, _date.month, _date.day),
+        distanceKm: distance,
+        note: _noteController.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Log a walk'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                key: const ValueKey('walk-distance'),
+                controller: _distanceController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Distance',
+                  suffixText: 'km',
+                  hintText: 'e.g. 3.5',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                validator: (value) {
+                  final distance = double.tryParse(value?.trim() ?? '');
+                  if (distance == null || !distance.isFinite || distance <= 0) {
+                    return 'Enter a distance greater than zero';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _pickDate,
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: Text(_longDate(_date)),
+              ),
+              const SizedBox(height: 4),
+              TextFormField(
+                key: const ValueKey('walk-note'),
+                controller: _noteController,
+                decoration: const InputDecoration(
+                  labelText: 'Note (optional)',
+                  hintText: 'Park loop, evening stroll...',
+                ),
+                textCapitalization: TextCapitalization.sentences,
+                maxLength: 60,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: const Text('Save walk'),
+        ),
+      ],
+    );
+  }
+}
+
+class _TargetDialog extends StatefulWidget {
+  const _TargetDialog({required this.currentTargetKm});
+
+  final double currentTargetKm;
+
+  @override
+  State<_TargetDialog> createState() => _TargetDialogState();
+}
+
+class _TargetDialogState extends State<_TargetDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: _formatDistance(widget.currentTargetKm));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, double.parse(_controller.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Weekly distance target'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          key: const ValueKey('weekly-target'),
+          controller: _controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Target',
+            suffixText: 'km per week',
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          validator: (value) {
+            final target = double.tryParse(value?.trim() ?? '');
+            if (target == null || !target.isFinite || target <= 0) {
+              return 'Enter a target greater than zero';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save target')),
+      ],
+    );
+  }
+}
+
+class _WalkTile extends StatelessWidget {
+  const _WalkTile({
+    required this.entry,
+    required this.colors,
+    required this.onDelete,
+  });
+
+  final WalkEntry entry;
+  final ColorScheme colors;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+        leading: CircleAvatar(
+          backgroundColor: colors.primaryContainer,
+          child: Icon(Icons.directions_walk_rounded, color: colors.onPrimaryContainer),
+        ),
+        title: Text(
+          '${_formatDistance(entry.distanceKm)} km',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        subtitle: Text(
+          entry.note.isEmpty ? _longDate(entry.date) : '${_longDate(entry.date)} · ${entry.note}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: IconButton(
+          tooltip: 'Remove walk',
+          onPressed: onDelete,
+          icon: Icon(Icons.delete_outline_rounded, color: colors.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyWalksCard extends StatelessWidget {
+  const _EmptyWalksCard({required this.colors});
+
+  final ColorScheme colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          children: [
+            Icon(Icons.directions_walk_rounded, size: 36, color: colors.primary),
+            const SizedBox(height: 10),
+            Text(
+              'Your first walk starts here',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Add a distance whenever you finish a walk.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+DateTime _weekStart(DateTime date) {
+  final day = DateTime(date.year, date.month, date.day);
+  return day.subtract(Duration(days: day.weekday - DateTime.monday));
+}
+
+bool _sameDay(DateTime first, DateTime second) =>
+    first.year == second.year && first.month == second.month && first.day == second.day;
+
+String _formatDistance(double distance) {
+  return distance == distance.roundToDouble()
+      ? distance.toStringAsFixed(0)
+      : distance.toStringAsFixed(1);
+}
+
+String _weekdayInitial(int weekday) => const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday - 1];
+
+String _shortDate(DateTime date) => '${_monthAbbreviation(date.month)} ${date.day}';
+
+String _longDate(DateTime date) {
+  final today = DateTime.now();
+  final normalized = DateTime(date.year, date.month, date.day);
+  final normalizedToday = DateTime(today.year, today.month, today.day);
+  if (_sameDay(normalized, normalizedToday)) return 'Today, ${_shortDate(date)}';
+  if (_sameDay(normalized, normalizedToday.subtract(const Duration(days: 1)))) {
+    return 'Yesterday, ${_shortDate(date)}';
+  }
+  return '${_weekdayName(date.weekday)}, ${_monthAbbreviation(date.month)} ${date.day}';
+}
+
+String _monthAbbreviation(int month) =>
+    const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1];
+
+String _weekdayName(int weekday) =>
+    const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][weekday - 1];
